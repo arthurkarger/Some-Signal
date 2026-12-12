@@ -1,45 +1,54 @@
 using UnityEngine;
+
 [RequireComponent(typeof(CharacterController))]
 public sealed class CorridorWalk : MonoBehaviour
 {
     public Transform view;
     public float speed=2.25f, mouseSensitivity=2.1f;
+    [Range(60,240)] public float touchSensitivity=150f;
+    [Range(0,.3f)] public float joystickDeadZone=.10f;
     CharacterController body;
     float pitch, vertical;
     Vector3 velocity;
     int moveId=-1, lookId=-1;
-    Vector2 origin, move;
+    Vector2 move, stick;
+    Texture2D ring, knob;
     void Awake(){body=GetComponent<CharacterController>();}
-    void Start(){Application.targetFrameRate=60; if(!Application.isMobilePlatform) Lock(true);}
+    void Start(){
+        Application.targetFrameRate=60;
+        if(!Application.isMobilePlatform) Lock(true);
+        else { ring=MakeCircle(true); knob=MakeCircle(false); }
+    }
     void Lock(bool value){Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;}
-    void OnDisable(){if(!Application.isMobilePlatform)Lock(false);ResetTouch();}
-    void OnApplicationFocus(bool focused){if(!focused)ResetTouch();}
-    void ResetTouch(){moveId=lookId=-1;move=Vector2.zero;}
+    void OnDisable(){if(!Application.isMobilePlatform)Lock(false);ResetTouch();velocity=Vector3.zero;}
+    void OnDestroy(){if(ring)Destroy(ring);if(knob)Destroy(knob);}
+    void OnApplicationFocus(bool focused){if(!focused){ResetTouch();velocity=Vector3.zero;}}
+    void OnApplicationPause(bool paused){if(paused){ResetTouch();velocity=Vector3.zero;}}
+    void ResetTouch(){moveId=lookId=-1;move=stick=Vector2.zero;}
+    float Radius(){return Mathf.Min(Screen.safeArea.height*.15f,Screen.safeArea.width*.09f);}
+    Vector2 Center(){
+        Rect a=Screen.safeArea; float r=Radius();
+        return new Vector2(a.xMin+r*1.65f,a.yMin+r*1.55f);
+    }
+    static Texture2D MakeCircle(bool outline){
+        const int n=128;
+        var tex=new Texture2D(n,n,TextureFormat.RGBA32,false);
+        var pixels=new Color32[n*n];
+        for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+            float d=new Vector2((x+.5f)/n*2-1,(y+.5f)/n*2-1).magnitude;
+            float edge=1-Mathf.SmoothStep(.94f,1,d);
+            float a=outline?Mathf.Lerp(.10f,.65f,Mathf.SmoothStep(.83f,.91f,d))*edge:.62f*edge;
+            pixels[y*n+x]=new Color32(235,238,240,(byte)Mathf.RoundToInt(a*255));
+        }
+        tex.SetPixels32(pixels);tex.wrapMode=TextureWrapMode.Clamp;tex.filterMode=FilterMode.Bilinear;tex.Apply(false,true);return tex;
+    }
     void Update(){
         Vector2 direction, look;
         if(Application.isMobilePlatform){
-            move=Vector2.zero;look=Vector2.zero;
-            bool hasMove=false,hasLook=false;
-            float radius=Mathf.Max(50,Screen.height*.14f);
-            for(int i=0;i<Input.touchCount;i++){
-                Touch t=Input.GetTouch(i);
-                if(t.phase==TouchPhase.Began){
-                    if(t.position.x<Screen.width*.45f && moveId<0){moveId=t.fingerId;origin=t.position;}
-                    else if(t.position.x>=Screen.width*.45f && lookId<0)lookId=t.fingerId;
-                }
-                if(t.phase==TouchPhase.Ended||t.phase==TouchPhase.Canceled){
-                    if(t.fingerId==moveId)moveId=-1;
-                    if(t.fingerId==lookId)lookId=-1;
-                    continue;
-                }
-                if(t.fingerId==moveId){hasMove=true;move=Vector2.ClampMagnitude((t.position-origin)/radius,1);}
-                if(t.fingerId==lookId){hasLook=true;look=t.deltaPosition*(125f/Mathf.Max(1,Screen.height));}
-            }
-            if(!hasMove)moveId=-1;if(!hasLook)lookId=-1;
-            direction=move;
+            ReadTouch(out direction,out look);
         }else{
             if(Input.GetKeyDown(KeyCode.Escape))Lock(false);
-            if(Cursor.lockState!=CursorLockMode.Locked){if(Input.GetMouseButtonDown(0))Lock(true);return;}
+            if(Cursor.lockState!=CursorLockMode.Locked){velocity=Vector3.zero;if(Input.GetMouseButtonDown(0))Lock(true);return;}
             look=new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*mouseSensitivity;
             direction=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
         }
@@ -51,15 +60,48 @@ public sealed class CorridorWalk : MonoBehaviour
         vertical=body.isGrounded?-1.5f:Mathf.Max(vertical-18*Time.deltaTime,-20);
         body.Move((velocity+Vector3.up*vertical)*Time.deltaTime);
     }
+    void ReadTouch(out Vector2 direction,out Vector2 look){
+        move=stick=look=Vector2.zero;
+        bool hasMove=false,hasLook=false;
+        float r=Mathf.Max(1,Radius());
+        Vector2 center=Center();
+        Rect safe=Screen.safeArea;
+        for(int i=0;i<Input.touchCount;i++){
+            Touch t=Input.GetTouch(i);
+            if(t.phase==TouchPhase.Began){
+                bool inStick=(t.position-center).sqrMagnitude<=r*r*1.69f;
+                if(inStick&&moveId<0)moveId=t.fingerId;
+                else if(!inStick&&t.position.x>=safe.xMin+safe.width*.38f&&lookId<0)lookId=t.fingerId;
+            }
+            if(t.phase==TouchPhase.Ended||t.phase==TouchPhase.Canceled){
+                if(t.fingerId==moveId)moveId=-1;
+                if(t.fingerId==lookId)lookId=-1;
+                continue;
+            }
+            if(t.fingerId==moveId){
+                hasMove=true;
+                stick=Vector2.ClampMagnitude((t.position-center)/r,1);
+                float m=stick.magnitude;
+                if(m>joystickDeadZone)move=stick/m*Mathf.InverseLerp(joystickDeadZone,1,m);
+            }
+            if(t.fingerId==lookId){
+                hasLook=true;
+                if(t.phase==TouchPhase.Moved)
+                    look=t.deltaPosition*(touchSensitivity/Mathf.Max(1,safe.height));
+            }
+        }
+        if(!hasMove)moveId=-1;if(!hasLook)lookId=-1;
+        direction=move;
+    }
     void OnGUI(){
-        if(!Application.isMobilePlatform||Event.current.type!=EventType.Repaint)return;
-        float r=Screen.height*.10f;
-        Vector2 p=moveId<0?new Vector2(Screen.width*.15f,Screen.height*.23f):origin;
-        p.y=Screen.height-p.y;
-        GUI.color=new Color(1,1,1,.35f);
-        GUI.Box(new Rect(p.x-r,p.y-r,r*2,r*2),"");
-        Vector2 q=p+new Vector2(move.x,-move.y)*r*.65f;
-        GUI.Box(new Rect(q.x-r*.32f,q.y-r*.32f,r*.64f,r*.64f),"");
+        if(!Application.isMobilePlatform||Event.current.type!=EventType.Repaint||!ring||!knob)return;
+        float r=Radius();
+        Vector2 p=Center();p.y=Screen.height-p.y;
+        GUI.color=new Color(1,1,1,moveId>=0?.85f:.6f);
+        GUI.DrawTexture(new Rect(p.x-r,p.y-r,2*r,2*r),ring);
+        Vector2 q=p+new Vector2(stick.x,-stick.y)*r*.65f;
+        float k=r*.33f;
+        GUI.DrawTexture(new Rect(q.x-k,q.y-k,k*2,k*2),knob);
         GUI.color=Color.white;
     }
 }
