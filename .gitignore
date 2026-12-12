@@ -8,3 +8,8 @@ UserSettings/
 *.csproj
 *.sln
 Tools/*.blend1
+
+Tools/__pycache__/
+Tools/*.blend
+Assets/Generated/
+Assets/Generated.meta
