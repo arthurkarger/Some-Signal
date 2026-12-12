@@ -17,7 +17,7 @@ public sealed class CorridorWalk : MonoBehaviour
     void Start(){
         Application.targetFrameRate=60;
         if(!Application.isMobilePlatform) Lock(true);
-        else { ring=MakeCircle(true); knob=MakeCircle(false); }
+        else { Input.multiTouchEnabled=true; ring=MakeCircle(true); knob=MakeCircle(false); }
     }
     void Lock(bool value){Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;}
     void OnDisable(){if(!Application.isMobilePlatform)Lock(false);ResetTouch();velocity=Vector3.zero;}
@@ -36,8 +36,8 @@ public sealed class CorridorWalk : MonoBehaviour
         var pixels=new Color32[n*n];
         for(int y=0;y<n;y++)for(int x=0;x<n;x++){
             float d=new Vector2((x+.5f)/n*2-1,(y+.5f)/n*2-1).magnitude;
-            float edge=1-Mathf.SmoothStep(.94f,1,d);
-            float a=outline?Mathf.Lerp(.10f,.65f,Mathf.SmoothStep(.83f,.91f,d))*edge:.62f*edge;
+            float edge=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.94f,1,d));
+            float a=outline?Mathf.Lerp(.10f,.65f,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.83f,.91f,d)))*edge:.62f*edge;
             pixels[y*n+x]=new Color32(235,238,240,(byte)Mathf.RoundToInt(a*255));
         }
         tex.SetPixels32(pixels);tex.wrapMode=TextureWrapMode.Clamp;tex.filterMode=FilterMode.Bilinear;tex.Apply(false,true);return tex;
@@ -97,11 +97,12 @@ public sealed class CorridorWalk : MonoBehaviour
         if(!Application.isMobilePlatform||Event.current.type!=EventType.Repaint||!ring||!knob)return;
         float r=Radius();
         Vector2 p=Center();p.y=Screen.height-p.y;
-        GUI.color=new Color(1,1,1,moveId>=0?.85f:.6f);
+        Color previous=GUI.color;
+        GUI.color=new Color(1,1,1,moveId>=0?.85f:.75f);
         GUI.DrawTexture(new Rect(p.x-r,p.y-r,2*r,2*r),ring);
         Vector2 q=p+new Vector2(stick.x,-stick.y)*r*.65f;
         float k=r*.33f;
         GUI.DrawTexture(new Rect(q.x-k,q.y-k,k*2,k*2),knob);
-        GUI.color=Color.white;
+        GUI.color=previous;
     }
 }
