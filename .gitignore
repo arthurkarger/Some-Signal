@@ -13,3 +13,5 @@ Tools/__pycache__/
 Tools/*.blend
 Assets/Generated/
 Assets/Generated.meta
+
+Tools/*.png

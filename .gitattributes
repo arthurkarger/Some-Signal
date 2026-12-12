@@ -1,0 +1,7 @@
+# Keep the authoring manifest reproducible on Windows checkouts.
+Tools/*.py text eol=lf
+Assets/Art/*.json text eol=lf
+*.fbx binary
+*.exr binary
+*.jpg binary
+*.png binary
