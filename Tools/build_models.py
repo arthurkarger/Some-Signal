@@ -15,7 +15,12 @@ def box(name, x,y,z,w,h,d, bevel=.009):
     bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
     if bevel:
         mod=o.modifiers.new('Small edge bevel','BEVEL');mod.width=bevel;mod.segments=2
+        for face in o.data.polygons:
+            face.use_smooth=True
+        if hasattr(o.data, 'use_auto_smooth'):
+            o.data.use_auto_smooth=True
         mod=o.modifiers.new('Weighted normals','WEIGHTED_NORMAL')
+        mod.keep_sharp=True
     return o
 def cyl(name,x,y,z,r,depth,axis='Z'):
     bpy.ops.mesh.primitive_cylinder_add(vertices=16,radius=r,depth=depth,location=(x,-z,y))
