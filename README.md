@@ -1,7 +1,7 @@
 # SOME SIGNAL — 0.1.0
 Static first-person corridor, inspired by the atmosphere of P.T. (not a reproduction).
 ## Run
-Open this repository root in Unity Hub using Unity 6000.0.60f1 (3D Built-in). On first import the editor generates and opens Assets/Generated/Corridor.unity. Press Play. WASD, mouse, Esc releases cursor; click to recapture. No loops, anomalies, enemies or interactions.
+Open this repository root in Unity Hub using Unity 6000.0.83f1 (3D Built-in). On first import the editor generates and opens Assets/Generated/Corridor.unity. Press Play. WASD, mouse, Esc releases cursor; click to recapture. No loops, anomalies, enemies or interactions.
 If necessary use Some Signal > Generate corridor (replaces only the generated scene).
 ## Blender
 Blender 3.6+ recommended. From repo root:
@@ -13,3 +13,6 @@ Original procedural color/normal textures generated offline by the editor, 1024 
 References: https://www.bfi.org.uk/features/pt-10-years-hideo-kojima-guillermo-del-toros-horror-micro-masterpiece and https://www.silenthillmemories.net/silent_hills/pt_walkthrough_en.htm
 ## Validation
 Unity and Blender execution must be verified on a machine with those programs. No measured FPS or visual quality guarantee.
+
+## Android
+APK builds run in arthurkarger/Evergrove-unityport, workflow Build Some Signal APK. Left touch area moves; right area looks. Package com.somesignal.game; landscape. The CI reuses the existing signing key, without sharing the package identity with Footera. No Unity device test has been performed yet.
