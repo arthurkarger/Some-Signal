@@ -1,0 +1,23 @@
+name: Export Blender props
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - Tools/build_models.py
+      - .github/workflows/blender-assets.yml
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y blender
+      - run: blender -b -t 2 --python Tools/build_models.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Some-Signal-Blender-Assets
+          path: |
+            Assets/Art/Models/*.fbx
+            Tools/*.blend
+          if-no-files-found: error

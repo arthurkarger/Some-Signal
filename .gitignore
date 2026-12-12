@@ -1,0 +1,10 @@
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+UserSettings/
+[Bb]uild*/
+.vs/
+*.csproj
+*.sln
+Tools/*.blend1
