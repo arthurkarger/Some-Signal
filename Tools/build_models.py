@@ -58,7 +58,22 @@ def sconce():
     cyl('brass cap',0,-.05,.17,.105,.025,axis='Y')
 def export(name):
     bpy.ops.object.select_all(action='SELECT')
-    bpy.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),use_selection=True,apply_unit_scale=True,axis_forward='-Z',axis_up='Y',add_leaf_bones=False,bake_anim=False,use_mesh_modifiers=True)
+    # The scene contains only this prop (reset() removes all other objects).
+    # Debian/Ubuntu builds can expose different FBX operator properties.
+    op = bpy.ops.export_scene.fbx
+    supported = set(op.get_rna_type().properties.keys())
+    options = dict(filepath=str(out/(name+'.fbx')), apply_unit_scale=True,
+                   axis_forward='-Z', axis_up='Y', add_leaf_bones=False,
+                   bake_anim=False, use_mesh_modifiers=True)
+    if 'use_selection' in supported:
+        options['use_selection'] = True
+    if 'filepath' not in supported:
+        raise RuntimeError('FBX exporter missing filepath property')
+    result = op(**{k:v for k,v in options.items() if k in supported})
+    target = out/(name+'.fbx')
+    if 'FINISHED' not in result or not target.is_file() or target.stat().st_size < 128:
+        raise RuntimeError('FBX export failed: '+name)
+    print('Exported', target.name, target.stat().st_size, 'bytes')
     bpy.ops.wm.save_as_mainfile(filepath=str(root/'Tools'/(name+'.blend')))
 for name,fn in [('Door',door),('Frame',frame),('Cabinet',cabinet),('Sconce',sconce)]:
     reset();fn();export(name)
