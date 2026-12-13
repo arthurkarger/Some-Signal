@@ -5,9 +5,14 @@ public sealed class CorridorWalk : MonoBehaviour
 {
     public Transform view;
     public StudyDoor study;
-    Vector2 tapStart;
-    float tapTime;
-    bool tap;
+    int interactionId=-1;
+    Vector2 interactionStart;
+    float interactionTime;
+    bool interactionTap;
+    Texture2D doorPcIcon, doorTouchIcon;
+    Rect doorPromptRect;
+    float doorPromptAlpha;
+    bool doorPromptVisible;
     public float speed=1.60f, mouseSensitivity=2.1f;
     [Range(60,240)] public float touchSensitivity=150f;
     [Range(0,.3f)] public float joystickDeadZone=.10f;
@@ -62,6 +67,8 @@ public sealed class CorridorWalk : MonoBehaviour
     void Start(){
         Application.targetFrameRate=60;
         StartAmbience();
+        doorPcIcon=Resources.Load<Texture2D>("UI/DoorPC");
+        doorTouchIcon=Resources.Load<Texture2D>("UI/DoorTouch");
         stepClips = new[] { Resources.Load<AudioClip>("Audio/StepWood1"), Resources.Load<AudioClip>("Audio/StepWood2") };
         stepSource = gameObject.AddComponent<AudioSource>();
         stepSource.playOnAwake = false;
@@ -153,7 +160,7 @@ public sealed class CorridorWalk : MonoBehaviour
         if(paused)source.Pause();else source.UnPause();
     }
     void ResetFps(){fpsFrames=0;fpsElapsed=0f;fpsLabel="-- FPS";}
-    void ResetTouch(){moveId=lookId=-1;moveOrigin=Vector2.zero;}
+    void ResetTouch(){moveId=lookId=interactionId=-1;interactionTap=false;moveOrigin=Vector2.zero;}
     float Radius(){return Mathf.Max(1f,Mathf.Min(Screen.safeArea.height*.15f,Screen.safeArea.width*.09f));}
     void Update(){
         // Count rendered game frames, independent of timeScale and input state.
@@ -180,8 +187,8 @@ public sealed class CorridorWalk : MonoBehaviour
                 UpdateAmbience();
                 return;
             }
-            if (study && (Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0)))
-                study.Interact(new Ray(view.position,view.forward));
+            if (Input.GetKeyDown(KeyCode.E) && TryDoorPrompt(out _,out var doorRay))
+                study.Interact(doorRay);
             look=new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*mouseSensitivity;
             direction=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
         }
@@ -193,6 +200,8 @@ public sealed class CorridorWalk : MonoBehaviour
     {
         if (suspended) return;
         suspended = true;
+        doorPromptVisible=false;
+        doorPromptAlpha=0f;
         ResetTouch();
         motion.Reset();
         vertical = 0;
@@ -263,7 +272,7 @@ public sealed class CorridorWalk : MonoBehaviour
 
     void ReadTouch(out Vector2 direction,out Vector2 look){
         direction=look=Vector2.zero;
-        bool hasMove=false,hasLook=false;
+        bool hasMove=false,hasLook=false,hasInteraction=false;
         float r=Radius();
         Rect safe=Screen.safeArea;
         float split=safe.xMin+safe.width*.5f;
@@ -273,28 +282,43 @@ public sealed class CorridorWalk : MonoBehaviour
             Touch t=Input.GetTouch(i);
             if(t.phase!=TouchPhase.Ended && t.phase!=TouchPhase.Canceled)continue;
             if(t.fingerId==moveId){moveId=-1;moveOrigin=Vector2.zero;}
-            if(t.fingerId==lookId){
-                if (study && tap && t.phase==TouchPhase.Ended && Time.unscaledTime-tapTime < .32f &&
-                    (t.position-tapStart).magnitude < safe.height*.019f)
-                    study.Interact(lens.ScreenPointToRay(t.position));
-                lookId=-1;
-                tap=false;
+            if(t.fingerId==interactionId){
+                if(interactionTap && t.phase==TouchPhase.Ended &&
+                   Time.unscaledTime-interactionTime < .5f &&
+                   (t.position-interactionStart).magnitude < safe.height*.035f &&
+                   TryDoorPrompt(out var currentPrompt,out var doorRay) &&
+                   TouchHit(currentPrompt,t.position))
+                    study.Interact(doorRay);
+                interactionId=-1;
+                interactionTap=false;
             }
+            if(t.fingerId==lookId)lookId=-1;
         }
         for(int i=0;i<Input.touchCount;i++){
             Touch t=Input.GetTouch(i);
             if(t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled)continue;
             if(t.phase==TouchPhase.Began){
+                // Reserve a finger on the door marker before assigning camera or movement.
+                if(interactionId<0 && TryDoorPrompt(out var prompt,out _) && TouchHit(prompt,t.position)){
+                    interactionId=t.fingerId;
+                    interactionStart=t.position;
+                    interactionTime=Time.unscaledTime;
+                    interactionTap=true;
+                    hasInteraction=true;
+                    continue;
+                }
                 // Assign each finger to its original half until release.
                 if(t.position.x<split && moveId<0){
                     moveId=t.fingerId;
                     moveOrigin=t.position;
                 }else if(t.position.x>=split && lookId<0){
                     lookId=t.fingerId;
-                    tap=true;
-                    tapStart=t.position;
-                    tapTime=Time.unscaledTime;
                 }
+            }
+            if(t.fingerId==interactionId){
+                hasInteraction=true;
+                if((t.position-interactionStart).magnitude>=safe.height*.035f)interactionTap=false;
+                continue;
             }
             if(t.fingerId==moveId){
                 hasMove=true;
@@ -312,14 +336,65 @@ public sealed class CorridorWalk : MonoBehaviour
                     direction=stick/m*Mathf.InverseLerp(joystickDeadZone,1f,m);
             }else if(t.fingerId==lookId){
                 hasLook=true;
-                if ((t.position-tapStart).magnitude >= safe.height*.019f) tap=false;
                 if(t.phase==TouchPhase.Moved)
                     look=t.deltaPosition*(touchSensitivity/Mathf.Max(1f,safe.height));
             }
         }
         if(!hasMove){moveId=-1;moveOrigin=Vector2.zero;}
         if(!hasLook)lookId=-1;
+        if(!hasInteraction){interactionId=-1;interactionTap=false;}
     }
+    // The prompt follows the real handle and its hinge, not a fixed HUD position.
+    bool TryDoorPrompt(out Rect rect,out Ray ray)
+    {
+        rect=default;
+        ray=default;
+        if(suspended || !study || !study.knob || !lens || !Application.isFocused ||
+           (!Application.isMobilePlatform && Cursor.lockState!=CursorLockMode.Locked))return false;
+        var knob=study.knob;
+        Vector3 localEye=knob.transform.InverseTransformPoint(lens.transform.position);
+        Vector3 local=knob.center;
+        local.x+=Mathf.Sign(localEye.x-knob.center.x)*Mathf.Max(0f,knob.size.x*.5f-.008f);
+        Vector3 anchor=knob.transform.TransformPoint(local);
+        Vector3 delta=anchor-lens.transform.position;
+        if(delta.sqrMagnitude>2.3f*2.3f || delta.sqrMagnitude<.0001f)return false;
+        Vector3 screen=lens.WorldToScreenPoint(anchor);
+        Rect safe=Screen.safeArea;
+        float size=Mathf.Clamp(safe.height*(Application.isMobilePlatform ? .040f : .032f),22f,56f);
+        Rect screenRect=new Rect(screen.x-size*.5f,screen.y-size*.5f,size,size);
+        if(screen.z<=lens.nearClipPlane || !safe.Contains(screenRect.min) || !safe.Contains(screenRect.max))return false;
+        ray=new Ray(lens.transform.position,delta);
+        // Do not show or activate through furniture, walls or the wrong side of the door.
+        if(!Physics.Raycast(ray,out var hit,2.3f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) ||
+           hit.collider!=knob)return false;
+        rect=new Rect(screen.x-size*.5f,Screen.height-screen.y-size*.5f,size,size);
+        return true;
+    }
+
+    static bool TouchHit(Rect prompt,Vector2 screenPoint)
+    {
+        float target=Mathf.Max(prompt.width,Screen.safeArea.height*.080f);
+        Vector2 guiPoint=new Vector2(screenPoint.x,Screen.height-screenPoint.y);
+        return (guiPoint-prompt.center).sqrMagnitude<=target*target*.25f;
+    }
+
+    void LateUpdate()
+    {
+        doorPromptVisible=TryDoorPrompt(out doorPromptRect,out _);
+        doorPromptAlpha=doorPromptVisible?Mathf.MoveTowards(doorPromptAlpha,1f,Time.unscaledDeltaTime*9f):0f;
+    }
+
+    void DrawDoorPrompt()
+    {
+        if(!doorPromptVisible || suspended)return;
+        Texture2D icon=Application.isMobilePlatform?doorTouchIcon:doorPcIcon;
+        if(!icon)return;
+        Color previous=GUI.color;
+        GUI.color=new Color(1,1,1,doorPromptAlpha);
+        GUI.DrawTexture(doorPromptRect,icon,ScaleMode.ScaleToFit,true);
+        GUI.color=previous;
+    }
+
     void DrawFps(){
         Rect safe = Screen.safeArea;
         int font = Mathf.Clamp(Mathf.RoundToInt(safe.height * .022f), 12, 60);
@@ -338,6 +413,9 @@ public sealed class CorridorWalk : MonoBehaviour
         GUI.color=old;
     }
     void OnGUI(){
-        if(Event.current.type==EventType.Repaint)DrawFps();
+        if(Event.current.type==EventType.Repaint){
+            DrawDoorPrompt();
+            DrawFps();
+        }
     }
 }
