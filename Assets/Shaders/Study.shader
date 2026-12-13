@@ -15,6 +15,7 @@ Shader "Some Signal/Study"
         _Metal("Metal",Float)=0
         _Strength("Normal",Float)=1
         _Glow("Emission",Float)=0
+        _ProbeDiffuse("Dynamic receiver",Float)=0
         _Glass("Window",Float)=0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull",Float)=2
     }
@@ -38,7 +39,7 @@ Shader "Some Signal/Study"
             CBUFFER_START(UnityPerMaterial)
                 float4 _RoomMin, _RoomMax, _Capture;
                 half4 _Tint;
-                half _Rough, _Metal, _Strength, _Glow, _Glass, _Cull;
+                half _Rough, _Metal, _Strength, _Glow, _Glass, _Cull, _ProbeDiffuse;
             CBUFFER_END
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_Surface); SAMPLER(sampler_Surface);
@@ -90,12 +91,22 @@ Shader "Some Signal/Study"
                 half3 n = normalize(i.n*sqrt(saturate(1-dot(xy,xy))) + i.t.xyz*xy.x + cross(i.n,i.t.xyz)*i.t.w*xy.y);
                 half3 eye = GetWorldSpaceNormalizeViewDir(i.world);
                 half rough = clamp(surface.a*_Rough,.16h,.96h);
-                half ao = lerp(1.h,surface.b,.78h);
+                half ao = _ProbeDiffuse > .5 ? 1.h : lerp(1.h,surface.b,.78h);
                 // Attenuate sparkling from subpixel changes in the tangent frame.
                 half3 dx = ddx(n), dy = ddy(n);
                 rough = sqrt(saturate(rough*rough+min(.12h,.18h*(dot(dx,dx)+dot(dy,dy)))));
-                half3 incident = SAMPLE_TEXTURE2D(_LightField,sampler_LightField,i.uv.zw).rgb;
-                incident = 2 * incident * incident;
+                half3 incident;
+                // Moving subjects have no room lightmap UV. Use the broadest
+                // directional lobe of the office HDR probe for diffuse light.
+                UNITY_BRANCH if (_ProbeDiffuse > .5)
+                {
+                    incident = SAMPLE_TEXTURECUBE_LOD(_Probe,sampler_Probe,n,6).rgb;
+                }
+                else
+                {
+                    incident = SAMPLE_TEXTURE2D(_LightField,sampler_LightField,i.uv.zw).rgb;
+                    incident = 2 * incident * incident;
+                }
                 half nv = saturate(dot(n,eye));
                 half3 f0 = lerp(half3(.04,.04,.04),baseColor,_Metal);
                 float3 r = Parallax(i.world,reflect(-eye,n));
