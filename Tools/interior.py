@@ -1,282 +1,850 @@
 """The relay house. Metres, Z up. Wall-local -Y points into the corridor."""
+
 from math import pi, sin, cos, radians
 import random
 import bpy, bmesh
 from mathutils import Vector, Matrix
 from collections import defaultdict
 
-rng=random.Random(4711)
-H=2.58
-pools=defaultdict(list)
-lights=[]
-def place(file,zone,x,y,angle=0):
-    global transform,key
-    key=file,zone
-    transform=Matrix.Translation((x,y,0)) @ Matrix.Rotation(radians(angle),4,'Z')
+rng = random.Random(4711)
+H = 2.58
+pools = defaultdict(list)
 
-def part(mat,verts,faces,bevel=0,uv=None,grain=None,smooth=False):
-    pools[key+(mat,)].append(([transform @ Vector(v) for v in verts],faces,bevel,uv,grain,smooth))
 
-def join_parts(k,parts):
-    mesh=bpy.data.meshes.new('_'.join(k))
-    bm=bmesh.new()
-    tex=bm.loops.layers.uv.new('Surface')
-    for verts,faces,b,uv,grain,smooth in parts:
-        vv=[bm.verts.new(v) for v in verts]
-        fs=[bm.faces.new([vv[i] for i in f]) for f in faces]
+def place(file, zone, x, y, angle=0):
+    global transform, key
+    key = file, zone
+    transform = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(radians(angle), 4, "Z")
+
+
+def part(mat, verts, faces, bevel=0, uv=None, grain=None, smooth=False):
+    pools[key + (mat,)].append(([transform @ Vector(v) for v in verts], faces, bevel, uv, grain, smooth))
+
+
+def join_parts(k, parts):
+    mesh = bpy.data.meshes.new("_".join(k))
+    bm = bmesh.new()
+    tex = bm.loops.layers.uv.new("Surface")
+    for verts, faces, b, uv, grain, smooth in parts:
+        vv = [bm.verts.new(v) for v in verts]
+        fs = [bm.faces.new([vv[i] for i in f]) for f in faces]
         if b:
-            edges={e for f in fs for e in f.edges if e.is_manifold}
-            bmesh.ops.bevel(bm,geom=list(edges),offset=b,segments=2 if b>=.006 else 1,affect='EDGES',profile=.5)
+            edges = {e for f in fs for e in f.edges if e.is_manifold}
+            bmesh.ops.bevel(
+                bm,
+                geom=list(edges),
+                offset=b,
+                segments=2 if b >= 0.006 else 1,
+                affect="EDGES",
+                profile=0.5,
+            )
             # Bevel replaces original vertices, collect every newly created face.
-            fs=[f for f in bm.faces if not f.tag]
-        scale={'Boards':2.03,'Lime':2.,'Stucco':2.,'Damask':2.5,'Walnut':1.,'Oak':1.,'Trim':1.2}.get(k[2],.52)
-        off=rng.uniform(0,4) if grain else 0
+            fs = [f for f in bm.faces if not f.tag]
+        scale = {
+            "Boards": 2.0,
+            "Lime": 2.23,
+            "Stucco": 2.0,
+            "Damask": 2.5,
+            "Walnut": 1.0,
+            "Oak": 1.0,
+            "Trim": 1.2,
+        }.get(k[2], 0.52)
+        off = rng.uniform(0, 4) if grain else 0
         for f in fs:
-            f.tag=True
+            f.tag = True
             f.normal_update()
-            f.smooth=smooth and len(f.verts)==4
-            nx,ny,nz=map(abs,f.normal)
-            for j,l in enumerate(f.loops):
-                x,y,z=l.vert.co
-                if nz>=max(nx,ny): u,v=x,y
-                elif nx>ny:u,v=y,z
-                else:u,v=x,z
-                if k[2]=='Boards':u,v=y,-x
-                if grain=='h':u,v=v,-u
-                vscale=.5 if k[2] in ('Walnut','Oak') else 1
-                l[tex].uv=uv[j] if uv else (u/scale+off,v/(scale*vscale)+off)
-    bmesh.ops.triangulate(bm,faces=list(bm.faces))
+            f.smooth = smooth and len(f.verts) == 4
+            nx, ny, nz = map(abs, f.normal)
+            for j, l in enumerate(f.loops):
+                x, y, z = l.vert.co
+                if nz >= max(nx, ny):
+                    u, v = x, y
+                elif nx > ny:
+                    u, v = y, z
+                else:
+                    u, v = x, z
+                if k[2] == "Boards":
+                    u, v = (y, -x) if k[1] in ("Span0", "Span1", "Span2") else (x, y)
+                if grain == "h":
+                    u, v = v, -u
+                vscale = 0.5 if k[2] in ("Walnut", "Oak") else 1
+                l[tex].uv = uv[j] if uv else (u / scale + off, v / (scale * vscale) + off)
+    bmesh.ops.triangulate(bm, faces=list(bm.faces))
     bm.to_mesh(mesh)
     bm.free()
     mesh.update()
-    obj=bpy.data.objects.new(mesh.name,mesh)
+    obj = bpy.data.objects.new(mesh.name, mesh)
     bpy.context.collection.objects.link(obj)
     return obj
 
-def mill(m,x,y,z,w,d,h,b=.002,grain='v',omit=()):
+
+def mill(m, x, y, z, w, d, h, b=0.002, grain="v", omit=()):
     # Milled boards with selective open backs, not solid room primitives.
-    vs=[(x+i*w/2,y+j*d/2,z+k*h/2) for k in (-1,1) for j in (-1,1) for i in (-1,1)]
-    fs=[(0,1,5,4),(3,2,6,7),(2,0,4,6),(1,3,7,5),(4,5,7,6),(0,2,3,1)]
-    part(m,vs,[f for i,f in enumerate(fs) if i not in omit],min(b,w*.36,d*.36,h*.36),grain=grain)
+    vs = [
+        (x + i * w / 2, y + j * d / 2, z + k * h / 2) for k in (-1, 1) for j in (-1, 1) for i in (-1, 1)
+    ]
+    fs = [(0, 1, 5, 4), (3, 2, 6, 7), (2, 0, 4, 6), (1, 3, 7, 5), (4, 5, 7, 6), (0, 2, 3, 1)]
+    part(
+        m,
+        vs,
+        [f for i, f in enumerate(fs) if i not in omit],
+        min(b, w * 0.36, d * 0.36, h * 0.36),
+        grain=grain,
+    )
 
-def face(m,x,y,z,w,h,tile=None):
-    uv=None
+
+def face(m, x, y, z, w, h, tile=None):
+    uv = None
     if tile is not None:
-        s=1 if tile==-1 else .5
-        u,v=(0,0) if tile==-1 else (s*(tile%2),s*(1-tile//2))
-        uv=[(u+.003,v+.003),(u+s-.003,v+.003),(u+s-.003,v+s-.003),(u+.003,v+s-.003)]
-    part(m,[(x-w/2,y,z-h/2),(x+w/2,y,z-h/2),(x+w/2,y,z+h/2),(x-w/2,y,z+h/2)],[(0,1,2,3)],uv=uv)
+        s = 1 if tile == -1 else 0.5
+        u, v = (0, 0) if tile == -1 else (s * (tile % 2), s * (1 - tile // 2))
+        uv = [
+            (u + 0.003, v + 0.003),
+            (u + s - 0.003, v + 0.003),
+            (u + s - 0.003, v + s - 0.003),
+            (u + 0.003, v + s - 0.003),
+        ]
+    part(
+        m,
+        [
+            (x - w / 2, y, z - h / 2),
+            (x + w / 2, y, z - h / 2),
+            (x + w / 2, y, z + h / 2),
+            (x - w / 2, y, z + h / 2),
+        ],
+        [(0, 1, 2, 3)],
+        uv=uv,
+    )
 
-def turn(m,x,y,z,profile,n=16,axis='z',flute=0):
+
+def turn(m, x, y, z, profile, n=16, axis="z", flute=0):
     # Profile samples are (axial distance, radius). Rings double as turned mouldings.
-    vs=[]
-    for a,r in profile:
+    vs = []
+    for a, r in profile:
         for j in range(n):
-            R=r*(1+flute*(-1)**j)
-            u,v=R*cos(2*pi*j/n),R*sin(2*pi*j/n)
-            q=(u,v,a) if axis=='z' else ((u,-a,v) if axis=='front' else (a,u,v))
-            vs.append((x+q[0],y+q[1],z+q[2]))
-    fs=[(i+j,i+(j+1)%n,i+(j+1)%n+n,i+j+n) for i in range(0,len(vs)-n,n) for j in range(n)]
-    fs.extend([tuple(reversed(range(n))),tuple(range(len(vs)-n,len(vs)))])
-    part(m,vs,fs,smooth=not flute)
+            R = r * (1 + flute * (-1) ** j)
+            u, v = R * cos(2 * pi * j / n), R * sin(2 * pi * j / n)
+            q = (u, v, a) if axis == "z" else ((u, -a, v) if axis == "front" else (a, u, v))
+            vs.append((x + q[0], y + q[1], z + q[2]))
+    fs = [
+        (i + j, i + (j + 1) % n, i + (j + 1) % n + n, i + j + n)
+        for i in range(0, len(vs) - n, n)
+        for j in range(n)
+    ]
+    fs.extend([tuple(reversed(range(n))), tuple(range(len(vs) - n, len(vs)))])
+    part(m, vs, fs, smooth=not flute)
 
-def sweep(m,path,r,n=8):
-    vs=[]
-    P=list(map(Vector,path))
-    old=Vector((1,0,0))
-    for i,p in enumerate(P):
-        t=(P[min(len(P)-1,i+1)]-P[max(i-1,0)]).normalized()
-        if abs(old.dot(t))>.99:old=t.orthogonal()
-        w=t.cross(old).normalized()
-        old=w.cross(t)
-        vs.extend([p+r*(old*cos(2*pi*j/n)+w*sin(2*pi*j/n)) for j in range(n)])
-    part(m,vs,[(i+j,i+(j+1)%n,i+(j+1)%n+n,i+j+n) for i in range(0,len(vs)-n,n) for j in range(n)],smooth=True)
 
-def mould(m,a,b,section):
+def sweep(m, path, r, n=8):
+    vs = []
+    P = list(map(Vector, path))
+    old = Vector((1, 0, 0))
+    for i, p in enumerate(P):
+        t = (P[min(len(P) - 1, i + 1)] - P[max(i - 1, 0)]).normalized()
+        if abs(old.dot(t)) > 0.99:
+            old = t.orthogonal()
+        w = t.cross(old).normalized()
+        old = w.cross(t)
+        vs.extend([p + r * (old * cos(2 * pi * j / n) + w * sin(2 * pi * j / n)) for j in range(n)])
+    part(
+        m,
+        vs,
+        [
+            (i + j, i + (j + 1) % n, i + (j + 1) % n + n, i + j + n)
+            for i in range(0, len(vs) - n, n)
+            for j in range(n)
+        ],
+        smooth=True,
+    )
+
+
+def mould(m, a, b, section):
     # Open profile against wall, no hidden back or end caps.
-    vs=[(x,-d,z) for z,d in section for x in (a,b)]
-    part(m,vs,[(i,i+1,i+3,i+2) for i in range(0,len(vs)-2,2)],grain='h')
+    vs = [(x, -d, z) for z, d in section for x in (a, b)]
+    part(m, vs, [(i, i + 1, i + 3, i + 2) for i in range(0, len(vs) - 2, 2)], grain="h")
 
-def run(a,b):
-    x=(a+b)/2
-    face('Lime',x,0,(H+.87)/2,b-a,H-.87)
-    face('Damask',x,0,.435,b-a,.87)
-    mould('Trim',a,b,[(0,.035),(.023,.035),(.032,.024),(.134,.024),(.14,.03),(.15,.03),(.156,.018),(.169,.014),(.174,0)])
-    mould('Trim',a,b,[(.811,0),(.811,.018),(.827,.018),(.833,.027),(.854,.027),(.862,.039),(.88,.039),(.886,.027),(.893,0)])
-    mould('Oak',a,b,[(.844,.0273),(.851,.0273)])
 
-def wall(tag,x,y,angle,length,door=None,window=None):
-    place('House',tag,x,y,angle)
+def run(a, b):
+    x = (a + b) / 2
+    face("Lime", x, 0, (H + 0.87) / 2, b - a, H - 0.87)
+    face("Damask", x, 0, 0.435, b - a, 0.87)
+    mould(
+        "Trim",
+        a,
+        b,
+        [
+            (0, 0.035),
+            (0.023, 0.035),
+            (0.032, 0.024),
+            (0.134, 0.024),
+            (0.14, 0.03),
+            (0.15, 0.03),
+            (0.156, 0.018),
+            (0.169, 0.014),
+            (0.174, 0),
+        ],
+    )
+    mould(
+        "Trim",
+        a,
+        b,
+        [
+            (0.811, 0),
+            (0.811, 0.018),
+            (0.827, 0.018),
+            (0.833, 0.027),
+            (0.854, 0.027),
+            (0.862, 0.039),
+            (0.88, 0.039),
+            (0.886, 0.027),
+            (0.893, 0),
+        ],
+    )
+    mould("Stucco", a, b, [(0.844, 0.0273), (0.851, 0.0273)])
+    mould("Trim", a, b, [(0.176, 0), (0.179, 0.009), (0.184, 0.01), (0.188, 0.007), (0.19, 0)])
+    # Fielded panels, inset between the skirting and the narrow chair rail.
+    n = max(1, round((b - a) / 0.89))
+    span = (b - a) / n
+    if span > 0.54:
+        for i in range(n):
+            rail("Trim", a + span * (i + 0.5), -0.008, 0.5, span - 0.162, 0.49, 0.018, 0.017, 0.004)
+
+
+def wall(tag, x, y, angle, length, door=None, window=None):
+    place("House", tag, x, y, angle)
     if door is not None:
-        run(0,door-.46)
-        run(door+.46,length)
-        face('Lime',door,0,(H+2.11)/2,.92,H-2.11)
+        run(0, door - 0.46)
+        run(door + 0.46, length)
+        face("Lime", door, 0, (H + 2.11) / 2, 0.92, H - 2.11)
     elif window is not None:
-        run(0,window-.5)
-        run(window+.5,length)
-        face('Lime',window,0,(H+2.29)/2,1,H-2.29)
-        face('Damask',window,0,.45,1,.90)
-        mould('Trim',window-.5,window+.5,[(0,.035),(.03,.035),(.04,.024),(.15,.024),(.17,0)])
-    else:run(0,length)
-    mould('Stucco',0,length,[(2.46,0),(2.46,.018),(2.48,.018),(2.488,.029),(2.5,.029),(2.514,.047),(2.538,.06),(2.548,.083),(2.56,.083),(2.56,.11),(H,.11)])
+        run(0, window - 0.5)
+        run(window + 0.5, length)
+        face("Lime", window, 0, (H + 2.29) / 2, 1, H - 2.29)
+        face("Damask", window, 0, 0.45, 1, 0.90)
+        mould(
+            "Trim",
+            window - 0.5,
+            window + 0.5,
+            [(0, 0.035), (0.03, 0.035), (0.04, 0.024), (0.15, 0.024), (0.17, 0)],
+        )
+    else:
+        run(0, length)
+    mould(
+        "Stucco",
+        0,
+        length,
+        [
+            (2.46, 0),
+            (2.46, 0.018),
+            (2.48, 0.018),
+            (2.488, 0.029),
+            (2.5, 0.029),
+            (2.514, 0.047),
+            (2.538, 0.06),
+            (2.548, 0.083),
+            (2.56, 0.083),
+            (2.56, 0.11),
+            (H, 0.11),
+        ],
+    )
 
-def rail(m,x,y,z,w,h,t,depth,b=.003):
-    for i in (-1,1):
-        mill(m,x+i*(w-t)/2,y,z,t,depth,h,b,omit=(1,))
-        mill(m,x,y,z+i*(h-t)/2,w-2*t,depth,t,b,'h',(1,2,3))
 
-def door(tag,x,y,angle):
-    place('Door',tag,x,y,angle)
-    face('Ink',0,.012,1.06,.94,2.12)
-    for i in (-1,1):
-        mill('Trim',i*.491,-.031,1.06,.097,.072,2.12,.006,omit=(1,5))
-        mill('Oak',i*.516,-.069,1.065,.018,.019,2.13,.004,omit=(1,))
-        mill('Walnut',i*.396,-.009,1.05,.09,.042,2.09,.004,omit=(1,))
-        mill('Trim',i*.492,-.042,.108,.113,.086,.216,.004,omit=(1,5))
-    mill('Trim',0,-.035,2.164,1.095,.079,.098,.006,'h',(1,))
-    mill('Oak',0,-.068,2.199,1.126,.054,.026,.005,'h',(1,))
-    mill('Walnut',0,-.009,1.05,.055,.042,2.09,.003,omit=(1,))
-    for h,z in [(.138,.074),(.144,.95),(.099,2.046)]:
-        mill('Walnut',0,-.009,z,.704,.042,h,.004,'h',(1,))
-    for i in (-1,1):
-        for z,h in [(.51,.738),(1.51,.979)]:
-            x=i*.189
-            face('Walnut',x,-.005,z,.328,h)
-            rail('Oak',x,-.017,z,.325,h,.029,.033,.005)
-            rail('Walnut',x,-.015,z,.256,h-.07,.023,.022,.004)
-            mill('Walnut',x,-.011,z,.212,.024,h-.114,.005,omit=(1,))
-    mill('Brass',.389,-.037,1.014,.065,.014,.197,.006,omit=(1,))
-    turn('Brass',.389,-.043,1.047,[(0,.036),(.008,.036),(.012,.025),(.017,.016),(.044,.014),(.05,.025),(.067,.034),(.082,.035),(.094,.024),(.096,.012)],24,'front')
-    turn('Ink',.389,-.044,.96,[(0,.006),(.002,.006)],12,'front')
-    mill('Ink',.389,-.045,.952,.005,.002,.014,.0004)
-    for z in (.23,1.06,1.88):
-        turn('Brass',-.443,-.04,z,[(-.047,.009),(-.04,.011),(.04,.011),(.047,.009)],10)
-    mill('Oak',0,-.06,.007,.89,.12,.014,.004,'h',(5,))
+def rail(m, x, y, z, w, h, t, depth, b=0.003):
+    for i in (-1, 1):
+        mill(m, x + i * (w - t) / 2, y, z, t, depth, h, b, omit=(1,))
+        mill(m, x, y, z + i * (h - t) / 2, w - 2 * t, depth, t, b, "h", (1, 2, 3))
 
-def picture(tag,x,y,a,z,w,h,index):
-    place('Frame',tag,x,y,a)
-    rail('Oak',0,-.035,z,w,h,.044,.06,.006)
-    rail('Brass',0,-.061,z,w-.072,h-.072,.009,.012,.002)
-    rail('Paper',0,-.036,z,w-.09,h-.09,.033,.012,.001)
-    face('Prints',0,-.041,z,w-.152,h-.152,index)
+
+def door(tag, x, y, angle):
+    place("Door", tag, x, y, angle)
+    # Profiled jamb edge, latch plate, countersunk screws, thumb turn.
+    for side in (-1, 1):
+        mill("Stucco", side * 0.46, -0.071, 1.152, 0.019, 0.019, 1.89, 0.003, omit=(1,))
+        mill("Bronze", side * 0.532, -0.065, 1.168, 0.006, 0.018, 1.908, 0.001)
+    mill("Brass", 0.439, -0.041, 1.039, 0.015, 0.018, 0.078, 0.002)
+    for h in (0.934, 1.093):
+        turn("Bronze", 0.389, -0.045, h, [(0, 0.0045), (0.003, 0.0045)], 12, "front")
+        mill("Ink", 0.389, -0.049, h, 0.006, 0.001, 0.001, 0.0002)
+    turn("Bronze", 0.389, -0.043, 0.96, [(0, 0.017), (0.004, 0.016), (0.007, 0.012)], 16, "front")
+    face("Ink", 0, 0.012, 1.06, 0.94, 2.12)
+    for i in (-1, 1):
+        mill("Trim", i * 0.491, -0.031, 1.06, 0.097, 0.072, 2.12, 0.006, omit=(1, 5))
+        mill("Oak", i * 0.516, -0.069, 1.065, 0.018, 0.019, 2.13, 0.004, omit=(1,))
+        mill("Walnut", i * 0.396, -0.009, 1.05, 0.09, 0.042, 2.09, 0.004, omit=(1,))
+        mill("Trim", i * 0.492, -0.042, 0.108, 0.113, 0.086, 0.216, 0.004, omit=(1, 5))
+    mill("Trim", 0, -0.035, 2.164, 1.095, 0.079, 0.098, 0.006, "h", (1,))
+    mill("Oak", 0, -0.068, 2.199, 1.126, 0.054, 0.026, 0.005, "h", (1,))
+    mill("Walnut", 0, -0.009, 1.05, 0.055, 0.042, 2.09, 0.003, omit=(1,))
+    for h, z in [(0.138, 0.074), (0.144, 0.95), (0.099, 2.046)]:
+        mill("Walnut", 0, -0.009, z, 0.704, 0.042, h, 0.004, "h", (1,))
+    for i in (-1, 1):
+        for z, h in [(0.51, 0.738), (1.51, 0.979)]:
+            x = i * 0.189
+            face("Walnut", x, -0.005, z, 0.328, h)
+            rail("Oak", x, -0.017, z, 0.325, h, 0.029, 0.033, 0.005)
+            rail("Walnut", x, -0.015, z, 0.256, h - 0.07, 0.023, 0.022, 0.004)
+            mill("Walnut", x, -0.011, z, 0.212, 0.024, h - 0.114, 0.005, omit=(1,))
+    mill("Brass", 0.389, -0.037, 1.014, 0.065, 0.014, 0.197, 0.006, omit=(1,))
+    turn(
+        "Brass",
+        0.389,
+        -0.043,
+        1.047,
+        [
+            (0, 0.036),
+            (0.008, 0.036),
+            (0.012, 0.025),
+            (0.017, 0.016),
+            (0.044, 0.014),
+            (0.05, 0.025),
+            (0.067, 0.034),
+            (0.082, 0.035),
+            (0.094, 0.024),
+            (0.096, 0.012),
+        ],
+        40,
+        "front",
+    )
+    turn("Ink", 0.389, -0.051, 0.96, [(0, 0.006), (0.002, 0.006)], 12, "front")
+    mill("Ink", 0.389, -0.052, 0.952, 0.005, 0.002, 0.014, 0.0004)
+    for z in (0.23, 1.06, 1.88):
+        turn(
+            "Brass",
+            -0.443,
+            -0.04,
+            z,
+            [(-0.047, 0.009), (-0.04, 0.011), (0.04, 0.011), (0.047, 0.009)],
+            10,
+        )
+    mill("Oak", 0, -0.06, 0.007, 0.89, 0.12, 0.014, 0.004, "h", (5,))
+
+
+def picture(tag, x, y, a, z, w, h, index):
+    place("Frame", tag, x, y, a)
+    rail("Oak", 0, -0.035, z, w, h, 0.044, 0.06, 0.006)
+    rail("Brass", 0, -0.061, z, w - 0.072, h - 0.072, 0.009, 0.012, 0.002)
+    rail("Paper", 0, -0.036, z, w - 0.09, h - 0.09, 0.033, 0.012, 0.001)
+    rail("Bronze", 0, -0.064, z, w - 0.022, h - 0.022, 0.006, 0.009, 0.001)
+    rail("Walnut", 0, -0.048, z, w - 0.094, h - 0.094, 0.012, 0.016, 0.002)
+    face("Prints", 0, -0.044, z, w - 0.152, h - 0.152, index)
+
 
 def window():
-    place('Window','Bay',0,9.32)
-    face('Night',0,.128,1.595,1.025,1.41,3)
-    rail('Trim',0,.047,1.595,1.092,1.485,.065,.169,.004)
-    rail('Stucco',0,-.028,1.595,1.157,1.563,.061,.069,.004)
-    for x in (-.165,.165):
-        mill('Trim',x,.061,1.6,.032,.095,1.37,.003)
-    for z in (1.244,1.58,1.92):
-        mill('Trim',0,.035,z,.966,.075,.034,.003,'h')
-    mill('Stucco',0,-.071,.902,1.226,.223,.061,.008,'h',(1,))
-    mill('Trim',0,-.027,.836,1.077,.072,.079,.004,'h',(1,))
-    for i in (-1,1):
-        turn('Brass',i*.32,-.087,.934,[(0,.022),(.006,.025),(.009,.019),(.027,.013)],12)
+    place("Window", "Bay", 0, 9.32)
+    # Deep reveal, two overlapping sashes, counterweights and a half-moon catch.
+    face("Night", 0, 0.19, 1.595, 1.01, 1.42, 3)
+    rail("Trim", 0, 0.07, 1.595, 1.108, 1.515, 0.092, 0.239, 0.005)
+    rail("Stucco", 0, -0.017, 1.595, 1.17, 1.57, 0.069, 0.076, 0.004)
+    rail("Trim", 0, -0.051, 1.595, 1.125, 1.523, 0.019, 0.031)
+    for z, y in [(1.27, 0.028), (1.93, 0.09)]:
+        rail("Trim", 0, y, z, 0.94, 0.715, 0.049, 0.06, 0.004)
+        mill("Trim", 0, y, z, 0.022, 0.051, 0.63, 0.002)
+        mill("Trim", 0, y, z, 0.854, 0.052, 0.023, 0.002, "h")
+        rail("Stucco", 0, y - 0.018, z, 0.857, 0.63, 0.012, 0.027)
+    mill("Stucco", 0, -0.071, 0.902, 1.226, 0.223, 0.061, 0.008, "h", (1,))
+    mill("Trim", 0, -0.027, 0.836, 1.077, 0.072, 0.079, 0.004, "h", (1,))
+    mill("Brass", 0, 0.018, 1.632, 0.102, 0.046, 0.012, 0.003)
+    turn("Brass", 0, 0.018, 1.638, [(0, 0.025), (0.01, 0.023), (0.018, 0.013)], 20)
+    sweep("Brass", [(0, 0.018, 1.65), (-0.012, 0.01, 1.662), (-0.06, -0.007, 1.661)], 0.006)
+    for i in (-1, 1):
+        sweep(
+            "Brass",
+            [
+                (i * 0.23, 0.005, 0.957),
+                (i * 0.23, -0.021, 0.96),
+                (i * 0.24, -0.029, 0.978),
+                (i * 0.306, -0.029, 0.978),
+                (i * 0.32, -0.021, 0.96),
+                (i * 0.32, 0.005, 0.957),
+            ],
+            0.006,
+        )
+    # Trim returns at the inside of the reveal.
+    for i in (-1, 1):
+        mill("Trim", i * 0.45, 0.139, 1.59, 0.02, 0.102, 1.36, 0.003)
 
-def lamp(tag,x,y,angle,power):
-    place('Sconce',tag,x,y,angle)
-    turn('Brass',0,0,1.87,[(0,.094),(.015,.095),(.024,.083),(.027,.06),(.045,.047),(.053,.023)],28,'front')
-    sweep('Brass',[(0,-.04,1.87),(0,-.075,1.85),(0,-.116,1.81),(0,-.164,1.803),(0,-.209,1.824),(0,-.233,1.86),(0,-.235,1.938)],.013,12)
-    turn('Brass',0,-.235,1.928,[(-.044,.026),(-.024,.031),(-.019,.023),(0,.026),(.022,.079),(.029,.083),(.041,.083)],24)
-    turn('Opal',0,-.235,1.965,[(0,.068),(.033,.093),(.078,.107),(.172,.109),(.22,.092),(.249,.066),(.26,.035)],40,flute=.026)
-    turn('Brass',0,-.235,2.221,[(0,.042),(.012,.041),(.023,.021),(.034,.015),(.048,.009)],18)
-    lights.append((transform @ Vector((0,-.235,2.083)),power))
+
+def lamp(tag, x, y, angle, power):
+    place("Sconce", tag, x, y, angle)
+    # Stepped escutcheon, swan-neck support and etched cylinder in a bronze cage.
+    turn(
+        "Bronze",
+        0,
+        0,
+        1.87,
+        [
+            (0, 0.108),
+            (0.009, 0.108),
+            (0.013, 0.101),
+            (0.019, 0.096),
+            (0.023, 0.073),
+            (0.032, 0.058),
+            (0.036, 0.032),
+        ],
+        40,
+        "front",
+    )
+    turn("Brass", 0, -0.009, 1.87, [(0, 0.104), (0.004, 0.104), (0.007, 0.101)], 40, "front")
+    for i in (-1, 1):
+        turn("Brass", i * 0.081, -0.018, 1.87, [(0, 0.007), (0.006, 0.006), (0.01, 0.003)], 10, "front")
+    sweep(
+        "Bronze",
+        [
+            (0, -0.025, 1.87),
+            (0, -0.076, 1.87),
+            (0, -0.108, 1.828),
+            (0, -0.142, 1.796),
+            (0, -0.168, 1.788),
+            (0, -0.196, 1.791),
+            (0, -0.222, 1.813),
+            (0, -0.235, 1.847),
+            (0, -0.235, 1.913),
+        ],
+        0.014,
+        16,
+    )
+    turn(
+        "Brass",
+        0,
+        -0.235,
+        1.876,
+        [(-0.032, 0.017), (-0.025, 0.021), (-0.022, 0.028), (-0.009, 0.028), (0, 0.021), (0.032, 0.022)],
+        24,
+    )
+    turn(
+        "Bronze",
+        0,
+        -0.235,
+        1.905,
+        [(-0.01, 0.026), (0.001, 0.044), (0.018, 0.07), (0.027, 0.095), (0.043, 0.096), (0.048, 0.089)],
+        36,
+    )
+    turn(
+        "Opal",
+        0,
+        -0.235,
+        1.948,
+        [(0, 0.077), (0.014, 0.085), (0.03, 0.087), (0.243, 0.087), (0.258, 0.085), (0.267, 0.076)],
+        64,
+        flute=0.022,
+    )
+    for h in (1.951, 2.203):
+        turn("Brass", 0, -0.235, h, [(0, 0.091), (0.004, 0.093), (0.009, 0.093), (0.012, 0.09)], 36)
+    for i in range(5):
+        a = i * 2 * pi / 5 + 0.2
+        turn("Bronze", 0.092 * cos(a), -0.235 + 0.092 * sin(a), 1.943, [(0, 0.004), (0.278, 0.004)], 8)
+    turn(
+        "Bronze",
+        0,
+        -0.235,
+        2.214,
+        [
+            (0, 0.098),
+            (0.009, 0.099),
+            (0.012, 0.094),
+            (0.016, 0.076),
+            (0.033, 0.063),
+            (0.05, 0.032),
+            (0.054, 0.012),
+        ],
+        32,
+    )
+    turn("Brass", 0, -0.235, 2.268, [(0, 0.019), (0.014, 0.018), (0.018, 0.011), (0.028, 0.008)], 20)
+
+
+def landing():
+    # Slight change in ceiling level at the turn, with a moulded opening.
+    place("House", "Header", 0, 7.294)
+    mill("Stucco", 0, 0, 2.433, 1.92, 0.18, 0.294, 0.007, omit=(2, 3, 4))
+    for i in (-1, 1):
+        mill("Trim", 0, i * 0.093, 2.322, 1.92, 0.036, 0.073, 0.005, "h")
+        mill("Stucco", 0, i * 0.116, 2.349, 1.92, 0.02, 0.021, 0.003, "h")
+        mill("Trim", i * 0.92, 0, 1.14, 0.08, 0.208, 2.28, 0.005)
+        mill("Stucco", i * 0.91, 0, 2.23, 0.1, 0.252, 0.11, 0.006)
+        mill("Stucco", i * 0.91, 0, 0.108, 0.1, 0.252, 0.216, 0.005)
+        mill("Trim", i * 0.914, 0, 2.145, 0.092, 0.225, 0.058, 0.004)
+    place("Sconce", "Pendant", 0, 8.41)
+    turn("Stucco", 0, 0, 2.58, [(-0.035, 0.104), (-0.024, 0.142), (-0.014, 0.156), (0, 0.157)], 32)
+    turn(
+        "Bronze",
+        0,
+        0,
+        2.558,
+        [
+            (-0.173, 0.014),
+            (-0.097, 0.011),
+            (-0.095, 0.022),
+            (-0.074, 0.019),
+            (-0.059, 0.046),
+            (-0.028, 0.069),
+            (0, 0.071),
+        ],
+        24,
+    )
+    turn(
+        "Silk",
+        0,
+        0,
+        2.225,
+        [(0, 0.055), (0.009, 0.088), (0.044, 0.128), (0.093, 0.138), (0.144, 0.118), (0.184, 0.071)],
+        64,
+        flute=0.024,
+    )
+    turn("Brass", 0, 0, 2.408, [(-0.009, 0.083), (0.002, 0.081), (0.017, 0.044), (0.024, 0.018)], 24)
+    turn("Bronze", 0, 0, 2.225, [(-0.026, 0.015), (-0.009, 0.031), (0, 0.072), (0.009, 0.085)], 24)
+
+
+def reading_lamp():
+    # Cast base, adjustable brass stem and green glass library shade.
+    place("Sconce", "Reading", -0.96, 5.93, 90)
+    x = -0.482
+    turn(
+        "Bronze",
+        x,
+        -0.149,
+        0.876,
+        [
+            (0, 0.081),
+            (0.009, 0.081),
+            (0.015, 0.072),
+            (0.02, 0.068),
+            (0.028, 0.04),
+            (0.038, 0.022),
+            (0.041, 0.018),
+        ],
+        32,
+    )
+    turn(
+        "Brass",
+        x,
+        -0.149,
+        0.916,
+        [(0, 0.018), (0.013, 0.019), (0.021, 0.012), (0.207, 0.009), (0.219, 0.015), (0.23, 0.014)],
+        20,
+    )
+    sweep(
+        "Brass",
+        [
+            (x, -0.149, 1.143),
+            (x, -0.149, 1.181),
+            (x, -0.16, 1.215),
+            (x, -0.193, 1.244),
+            (x, -0.268, 1.245),
+            (x, -0.301, 1.223),
+            (x, -0.31, 1.211),
+        ],
+        0.008,
+        12,
+    )
+    turn("Brass", x, -0.31, 1.199, [(0, 0.024), (0.014, 0.023), (0.021, 0.012)], 18)
+    # Elliptical shade, open lip with a separate diffuser below.
+    vs = []
+    for h, r in [(1.105, 1), (1.138, 1), (1.178, 0.89), (1.197, 0.63), (1.204, 0.25)]:
+        vs.extend(
+            [
+                (x + 0.106 * r * cos(i * pi / 20), -0.31 + 0.077 * r * sin(i * pi / 20), h)
+                for i in range(40)
+            ]
+        )
+    part(
+        "Emerald",
+        vs,
+        [
+            (j + i, j + (i + 1) % 40, j + 40 + (i + 1) % 40, j + i + 40)
+            for j in range(0, 160, 40)
+            for i in range(40)
+        ]
+        + [tuple(range(160, 200))],
+        smooth=True,
+    )
+    sweep("Brass", vs[:40] + [vs[0]], 0.003, 6)
+    turn("Silk", x, -0.31, 1.1, [(-0.017, 0.032), (-0.011, 0.058), (0.01, 0.061), (0.03, 0.053)], 24)
+    sweep("Brass", [(x - 0.074, -0.328, 1.117), (x - 0.074, -0.328, 1.018)], 0.0015)
+    turn("Brass", x - 0.074, -0.328, 1.009, [(-0.006, 0.004), (0, 0.008), (0.009, 0.004)], 10)
+
+
+def lived_in():
+    # Stationery, a small saucer and a ring of keys at the edge of the console.
+    place("Cabinet", "Mail", -0.96, 5.93, 90)
+    for j in range(3):
+        x, y, z = -0.477 + 0.012 * j, -0.29 + 0.023 * j, 0.876 + j * 0.0015
+        a = 0.15 - j * 0.11
+
+        def paper(u, v, h):
+            return (x + u * cos(a) - v * sin(a), y + v * cos(a) + u * sin(a), z + h)
+
+        q = [
+            paper(-0.078, -0.117, 0),
+            paper(0.078, -0.117, 0),
+            paper(0.078, 0.117, 0),
+            paper(-0.078, 0.117, 0.003),
+        ]
+        part("Paper", q, [(0, 1, 2, 3)])
+        part(
+            "Flap",
+            [paper(-0.077, -0.116, 0.001), paper(0.077, -0.116, 0.001), paper(0, -0.055, 0.004)],
+            [(0, 1, 2)],
+        )
+    turn(
+        "Porcelain",
+        -0.474,
+        -0.334,
+        0.882,
+        [
+            (0, 0.044),
+            (0.006, 0.049),
+            (0.018, 0.074),
+            (0.024, 0.079),
+            (0.026, 0.077),
+            (0.014, 0.055),
+            (0.011, 0.039),
+        ],
+        28,
+    )
+    sweep(
+        "Brass",
+        [(-0.488 + 0.018 * cos(i * pi / 12), -0.34 + 0.018 * sin(i * pi / 12), 0.897) for i in range(25)],
+        0.0018,
+    )
+    for j in range(2):
+        mill("Brass", -0.46, -0.344 + j * 0.015, 0.897, 0.052, 0.007, 0.004, 0.0008)
+        mill("Brass", -0.441, -0.348 + j * 0.015, 0.897, 0.01, 0.011, 0.004, 0.0008)
+    # Patinated wall plate and the end of the radio cord.
+    mill("Stucco", -0.714, -0.028, 0.268, 0.089, 0.035, 0.144, 0.004)
+    for z in (0.24, 0.294):
+        turn("Ink", -0.714, -0.046, z, [(0, 0.021), (0.002, 0.021)], 14, "front")
+    sweep(
+        "Ink",
+        [
+            (-0.71, -0.081, 0.019),
+            (-0.79, -0.098, 0.018),
+            (-0.829, -0.11, 0.04),
+            (-0.825, -0.122, 0.093),
+            (-0.766, -0.138, 0.164),
+            (-0.714, -0.124, 0.205),
+            (-0.714, -0.087, 0.24),
+        ],
+        0.004,
+    )
+    turn("Ink", -0.714, -0.05, 0.24, [(0, 0.019), (0.026, 0.018), (0.04, 0.006)], 12, "front")
+    # Narrow shoulder moulding and a run of inset panelling on the cabinet side.
+    for s in (-1, 1):
+        for h in (0.267, 0.733):
+            mill("Oak", s * 0.554, -0.268, h, 0.017, 0.344, 0.026, 0.003)
+        for y in (-0.112, -0.425):
+            mill("Oak", s * 0.554, y, 0.5, 0.017, 0.028, 0.45, 0.003)
+    for j in range(4):
+        z = 0.893 + j * 0.036
+        for d in (-0.078, 0.078):
+            mill("Brass", 0.345 + j * 0.004 + d, -0.412, z, 0.005, 0.003, 0.027, 0.0005)
+    # An inlaid maker's badge and fine horizontal speaker ribs.
+    for i in range(7):
+        mill("Oak", -0.124, -0.372, 1.02 + i * 0.018, 0.467, 0.006, 0.003, 0.0006, "h")
+    mill("Brass", 0.048, -0.377, 1.046, 0.077, 0.005, 0.019, 0.001)
+    for j in range(4):
+        mill("Ink", 0.028 + j * 0.012, -0.38, 1.046, 0.004, 0.003, 0.011, 0.0004)
+
 
 def cabinet():
-    place('Cabinet','Desk',-.96,5.93,90)
-    for i in (-1,1):
-        for y in (-.103,-.439):
-            turn('Oak',i*.504,y,0,[(0,.032),(.018,.038),(.029,.033),(.043,.023),(.13,.039),(.15,.036),(.17,.047),(.205,.047)],12)
-    mill('Walnut',0,-.268,.514,1.103,.413,.641,.008,omit=(1,4))
-    for z in (.205,.8):
-        mill('Oak',0,-.263,z,1.16,.462,.059,.008,'h',(1,))
-    mill('Walnut',0,-.267,.85,1.208,.487,.05,.009,'h',(1,5))
+    place("Cabinet", "Desk", -0.96, 5.93, 90)
+    for i in (-1, 1):
+        for y in (-0.103, -0.439):
+            turn(
+                "Oak",
+                i * 0.504,
+                y,
+                0,
+                [
+                    (0, 0.032),
+                    (0.018, 0.038),
+                    (0.029, 0.033),
+                    (0.043, 0.023),
+                    (0.13, 0.039),
+                    (0.15, 0.036),
+                    (0.17, 0.047),
+                    (0.205, 0.047),
+                ],
+                12,
+            )
+    mill("Walnut", 0, -0.268, 0.514, 1.103, 0.413, 0.641, 0.008, omit=(1, 4))
+    for z in (0.205, 0.8):
+        mill("Oak", 0, -0.263, z, 1.16, 0.462, 0.059, 0.008, "h", (1,))
+    mill("Walnut", 0, -0.267, 0.85, 1.208, 0.487, 0.05, 0.009, "h", (1, 5))
     for j in range(3):
-        z=.324+j*.18
-        mill('Walnut',0,-.486,z,1.016,.044,.166,.005,'h',(1,))
-        rail('Oak',0,-.508,z,.976,.138,.012,.013)
-        for x in (-.28,.28):
-            for i in (-1,1):
-                turn('Brass',x+i*.05,-.508,z,[(0,.019),(.006,.018),(.013,.011),(.02,.009)],12,'front')
-            sweep('Brass',[(x-.05,-.527,z),(x-.047,-.548,z-.019),(x-.031,-.551,z-.027),(x+.031,-.551,z-.027),(x+.047,-.548,z-.019),(x+.05,-.527,z)],.005)
+        z = 0.324 + j * 0.18
+        mill("Walnut", 0, -0.486, z, 1.016, 0.044, 0.166, 0.005, "h", (1,))
+        rail("Oak", 0, -0.508, z, 0.976, 0.138, 0.012, 0.013)
+        for x in (-0.28, 0.28):
+            for i in (-1, 1):
+                turn(
+                    "Brass",
+                    x + i * 0.05,
+                    -0.508,
+                    z,
+                    [(0, 0.019), (0.006, 0.018), (0.013, 0.011), (0.02, 0.009)],
+                    12,
+                    "front",
+                )
+            sweep(
+                "Brass",
+                [
+                    (x - 0.05, -0.527, z),
+                    (x - 0.047, -0.548, z - 0.019),
+                    (x - 0.031, -0.551, z - 0.027),
+                    (x + 0.031, -0.551, z - 0.027),
+                    (x + 0.047, -0.548, z - 0.019),
+                    (x + 0.05, -0.527, z),
+                ],
+                0.005,
+            )
     # Bakelite receiver, routed surround, silk-screen frequency scale, knurled knobs.
-    mill('Ink',-.124,-.248,.89,.462,.21,.03,.006)
-    mill('Walnut',-.124,-.25,1.034,.527,.234,.279,.018)
-    rail('Brass',-.124,-.373,1.034,.496,.249,.011,.014)
-    face('Grille',-.124,-.37,1.075,.468,.141,-1)
-    mill('Ink',-.124,-.372,.962,.472,.013,.081,.003)
-    face('Dial',-.124,-.38,.964,.296,.047,-1)
-    for x in (-.32,.072):
-        turn('Brass',x,-.373,.96,[(0,.033),(.011,.032),(.014,.029)],24,'front')
-        turn('Ink',x,-.385,.96,[(0,.025),(.026,.025),(.028,.022)],32,'front',.045)
-        turn('Brass',x,-.413,.96,[(0,.016),(.002,.015)],20,'front')
+    mill("Ink", -0.124, -0.248, 0.89, 0.462, 0.21, 0.03, 0.006)
+    mill("Walnut", -0.124, -0.25, 1.034, 0.527, 0.234, 0.279, 0.018)
+    rail("Brass", -0.124, -0.373, 1.034, 0.496, 0.249, 0.011, 0.014)
+    face("Grille", -0.124, -0.37, 1.075, 0.468, 0.141, -1)
+    mill("Ink", -0.124, -0.372, 0.962, 0.472, 0.013, 0.081, 0.003)
+    face("Dial", -0.124, -0.38, 0.964, 0.296, 0.047, -1)
+    for x in (-0.32, 0.072):
+        turn("Brass", x, -0.373, 0.96, [(0, 0.033), (0.011, 0.032), (0.014, 0.029)], 24, "front")
+        turn("Ink", x, -0.385, 0.96, [(0, 0.025), (0.026, 0.025), (0.028, 0.022)], 32, "front", 0.045)
+        turn("Brass", x, -0.413, 0.96, [(0, 0.016), (0.002, 0.015)], 20, "front")
     for i in range(6):
-        mill('Brass',-.28+.028*i,-.282,1.182,.021,.05,.023,.003)
-    sweep('Ink',[(-.33,-.144,.976),(-.42,-.108,.907),(-.502,-.132,.883),(-.58,-.225,.883),(-.613,-.237,.858),(-.63,-.21,.629),(-.672,-.132,.075),(-.71,-.081,.019)],.004)
+        mill("Brass", -0.28 + 0.028 * i, -0.282, 1.182, 0.021, 0.05, 0.023, 0.003)
+    sweep(
+        "Ink",
+        [
+            (-0.33, -0.144, 0.976),
+            (-0.42, -0.108, 0.907),
+            (-0.502, -0.132, 0.883),
+            (-0.58, -0.225, 0.883),
+            (-0.613, -0.237, 0.858),
+            (-0.63, -0.21, 0.629),
+            (-0.672, -0.132, 0.075),
+            (-0.71, -0.081, 0.019),
+        ],
+        0.004,
+    )
     for i in range(4):
-        mill('Paper' if i%2 else 'Oak',.345+i*.004,-.281,.893+i*.036,.214,.254,.034,.002)
-        mill('Paper',.345+i*.004,-.409,.893+i*.036,.193,.004,.022,.001)
-    turn('Jade',.338,-.256,1.02,[(0,.041),(.012,.047),(.064,.069),(.092,.067),(.118,.041),(.151,.024),(.18,.025),(.184,.031),(.194,.031),(.195,.02)],24)
+        mill(
+            "Paper" if i % 2 else "Oak",
+            0.345 + i * 0.004,
+            -0.281,
+            0.893 + i * 0.036,
+            0.214,
+            0.254,
+            0.034,
+            0.002,
+        )
+        mill("Paper", 0.345 + i * 0.004, -0.409, 0.893 + i * 0.036, 0.193, 0.004, 0.022, 0.001)
+    turn(
+        "Jade",
+        0.338,
+        -0.256,
+        1.02,
+        [
+            (0, 0.041),
+            (0.012, 0.047),
+            (0.064, 0.069),
+            (0.092, 0.067),
+            (0.118, 0.041),
+            (0.151, 0.024),
+            (0.18, 0.025),
+            (0.184, 0.031),
+            (0.194, 0.031),
+            (0.195, 0.02),
+        ],
+        24,
+    )
     for j in range(7):
-        a=rng.random()*2*pi
-        p=Vector((.338,-.256,1.21))
-        end=p+Vector((.132*cos(a),.117*sin(a),rng.uniform(.15,.32)))
-        sweep('Oak',[p,p.lerp(end,.45)+Vector((.017,0,0)),end],.002,5)
-        for i in range(1,5):
-            q=p.lerp(end,i/5)
-            v=Vector((cos(a+i),sin(a+i),.6))
-            u=Vector((-v.y,v.x,.3))*.015
-            mid=q+v*.036
-            leaf=[q,mid-u,q+v*.086,mid+u,mid+Vector((0,0,.009))]
-            part('Leaf',leaf,[(k,(k+1)%4,4) for k in range(4)])
+        a = rng.random() * 2 * pi
+        p = Vector((0.338, -0.256, 1.21))
+        end = p + Vector((0.132 * cos(a), 0.117 * sin(a), rng.uniform(0.15, 0.32)))
+        sweep("Oak", [p, p.lerp(end, 0.45) + Vector((0.017, 0, 0)), end], 0.002, 5)
+        for i in range(1, 5):
+            q = p.lerp(end, i / 5)
+            v = Vector((cos(a + i), sin(a + i), 0.6))
+            u = Vector((-v.y, v.x, 0.3)) * 0.015
+            mid = q + v * 0.036
+            leaf = [q, mid - u, q + v * 0.086, mid + u, mid + Vector((0, 0, 0.009))]
+            part("Leaf", leaf, [(k, (k + 1) % 4, 4) for k in range(4)])
+
 
 def radiator():
-    place('Cabinet','Heat',4.26,7.4,180)
-    for z in (.18,.644):
-        turn('Trim',0,-.138,z,[(-.594,.024),(.594,.024)],14,'x')
+    place("Cabinet", "Heat", 4.26, 7.4, 180)
+    for z in (0.18, 0.644):
+        turn("Trim", 0, -0.138, z, [(-0.594, 0.024), (0.594, 0.024)], 14, "x")
     for i in range(13):
-        x=(i-6)*.078
-        mill('Trim',x,-.141,.414,.055,.162,.553,.023)
-        mill('Trim',x,-.219,.415,.022,.016,.478,.006)
-    for i in (-1,1):
-        sweep('Brass',[(i*.587,-.138,.18),(i*.62,-.138,.17),(i*.63,-.138,.14),(i*.63,-.138,0)],.015)
-        turn('Brass',i*.571,-.138,.644,[(-.033,.028),(0,.035),(.033,.028)],12)
-        turn('Ink',i*.571,-.138,.66,[(0,.009),(.041,.009),(.045,.044),(.057,.044)],16,flute=.09)
+        x = (i - 6) * 0.078
+        mill("Trim", x, -0.141, 0.414, 0.055, 0.162, 0.553, 0.023)
+        mill("Trim", x, -0.219, 0.415, 0.022, 0.016, 0.478, 0.006)
+    for i in (-1, 1):
+        sweep(
+            "Brass",
+            [
+                (i * 0.587, -0.138, 0.18),
+                (i * 0.62, -0.138, 0.17),
+                (i * 0.63, -0.138, 0.14),
+                (i * 0.63, -0.138, 0),
+            ],
+            0.015,
+        )
+        turn("Brass", i * 0.571, -0.138, 0.644, [(-0.033, 0.028), (0, 0.035), (0.033, 0.028)], 12)
+        turn(
+            "Ink",
+            i * 0.571,
+            -0.138,
+            0.66,
+            [(0, 0.009), (0.041, 0.009), (0.045, 0.044), (0.057, 0.044)],
+            16,
+            flute=0.09,
+        )
+
 
 def build():
-    for i,(x0,y0,x1,y1) in enumerate([(-.96,0,.96,3.78),(-.96,3.78,.96,7.4),(-.96,7.4,.96,9.32),(.96,7.4,3.65,9.32),(3.65,7.4,6.6,9.32)]):
-        place('House','Span'+str(i),0,0)
-        for z,m in [(0,'Boards'),(H,'Stucco')]:
-            pts=[(x0,y0,z),(x1,y0,z),(x1,y1,z),(x0,y1,z)]
-            part(m,pts,[(0,1,2,3) if not z else (3,2,1,0)])
-    wall('In',.96,0,180,1.92,.96)
-    wall('Left',-.96,0,90,4.25)
-    wall('Desk',-.96,4.25,90,5.07)
-    wall('Side',.96,7.4,-90,7.4,2.7)
-    wall('Turn',-.96,9.32,0,2.74,window=.96)
-    wall('Gallery',1.78,9.32,0,4.82)
-    wall('Heat',6.6,7.4,180,5.64)
-    wall('End',6.6,9.32,-90,1.92,.96)
-    door('In',0,0,180)
-    door('Side',.96,4.7,-90)
-    door('End',6.6,8.36,-90)
+    for i, (x0, y0, x1, y1) in enumerate(
+        [
+            (-0.96, 0, 0.96, 3.78),
+            (-0.96, 3.78, 0.96, 7.4),
+            (-0.96, 7.4, 0.96, 9.32),
+            (0.96, 7.4, 3.65, 9.32),
+            (3.65, 7.4, 6.6, 9.32),
+        ]
+    ):
+        place("House", "Span" + str(i), 0, 0)
+        for z, m in [(0, "Boards"), (H, "Stucco")]:
+            pts = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
+            part(m, pts, [(0, 1, 2, 3) if not z else (3, 2, 1, 0)])
+    wall("In", 0.96, 0, 180, 1.92, 0.96)
+    wall("Left", -0.96, 0, 90, 4.25)
+    wall("Desk", -0.96, 4.25, 90, 5.07)
+    wall("Side", 0.96, 7.4, -90, 7.4, 2.7)
+    wall("Turn", -0.96, 9.32, 0, 2.74, window=0.96)
+    wall("Gallery", 1.78, 9.32, 0, 4.82)
+    wall("Heat", 6.6, 7.4, 180, 5.64)
+    wall("End", 6.6, 9.32, -90, 1.92, 0.96)
+    door("In", 0, 0, 180)
+    door("Side", 0.96, 4.7, -90)
+    door("End", 6.6, 8.36, -90)
     window()
-    picture('Coast',.96,2.32,-90,1.526,.784,.607,0)
-    picture('Woods',-.96,3.9,90,1.59,.507,.659,2)
-    picture('Peak',-.96,5.91,90,1.714,.837,.531,1)
-    picture('Pier',2.18,9.32,0,1.55,.57,.68,0)
-    picture('Trees',5.14,9.32,0,1.562,.483,.528,2)
+    picture("Marsh", -0.96, 1.695, 90, 1.514, 0.47, 0.59, 1)
+    picture("Coast", 0.96, 2.32, -90, 1.543, 0.701, 0.548, 0)
+    picture("Woods", -0.96, 3.9, 90, 1.552, 0.573, 0.694, 2)
+    picture("Peak", -0.96, 5.91, 90, 1.714, 0.837, 0.531, 1)
+    picture("Pier", 2.18, 9.32, 0, 1.55, 0.57, 0.68, 0)
+    picture("Trees", 5.14, 9.32, 0, 1.562, 0.483, 0.528, 2)
     cabinet()
+    lived_in()
+    reading_lamp()
+    landing()
     radiator()
-    lamp('Entry',-.96,2.65,90,28)
-    lamp('Desk',-.96,6.87,90,19)
-    lamp('End',3.49,9.32,0,26)
-    for tag,x,y,a in [('Power',.96,4.024,-90),('Plate',6.6,7.64,-90)]:
-        place('Sconce',tag,x,y,a)
-        mill('Stucco',0,-.01,1.163,.087,.021,.142,.005,omit=(1,))
-        mill('Ink',0,-.022,1.163,.025,.012,.05,.002)
-        mill('Trim',0,-.033,1.155,.012,.02,.024,.003)
-        for z in (1.108,1.218):
-            turn('Brass',0,-.021,z,[(0,.004),(.002,.003)],8,'front')
-    return [join_parts(k,v) for k,v in pools.items()]
+    lamp("Entry", -0.96, 2.65, 90, 28)
+    lamp("Desk", -0.96, 6.87, 90, 19)
+    lamp("End", 3.49, 9.32, 0, 26)
+    for tag, x, y, a in [("Power", 0.96, 4.024, -90), ("Plate", 6.6, 7.64, -90)]:
+        place("Sconce", tag, x, y, a)
+        mill("Stucco", 0, -0.01, 1.163, 0.087, 0.021, 0.142, 0.005, omit=(1,))
+        mill("Ink", 0, -0.022, 1.163, 0.025, 0.012, 0.05, 0.002)
+        mill("Trim", 0, -0.033, 1.155, 0.012, 0.02, 0.024, 0.003)
+        for z in (1.108, 1.218):
+            turn("Brass", 0, -0.021, z, [(0, 0.004), (0.002, 0.003)], 8, "front")
+    return [join_parts(k, v) for k, v in pools.items()]

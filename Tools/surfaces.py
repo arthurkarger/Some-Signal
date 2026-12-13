@@ -1,69 +1,129 @@
 """Prepare measured CC0 surfaces. Python 3, Pillow and NumPy. Source cache outside Assets."""
+
 import hashlib, json, subprocess, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps, ImageDraw, ImageFont, ImageFilter
-Image.MAX_IMAGE_PIXELS=None
-raw=Path(sys.argv[1])
-raw.mkdir(exist_ok=True)
-out=Path('Assets/Art/Surfaces')
-out.mkdir(exist_ok=True,parents=True)
 
-def fetch(url,path):
+Image.MAX_IMAGE_PIXELS = None
+raw = Path(sys.argv[1])
+raw.mkdir(exist_ok=True)
+out = Path("Assets/Art/Surfaces")
+out.mkdir(exist_ok=True, parents=True)
+
+
+def fetch(url, path):
     if not path.exists():
-        subprocess.run(['curl','--retry','3','-fLsS',url,'-o',str(path)],check=True)
+        subprocess.run(["curl", "--retry", "3", "-fLsS", url, "-o", str(path)], check=True)
     return path
 
-def scan(asset,k):
-    meta=fetch('https://api.polyhaven.com/files/'+asset,raw/(asset+'.json'))
-    spec=json.loads(meta.read_text())[k]['2k' if asset in ('painted_plaster_wall','old_wooden_floor_02') else '1k']['jpg']
-    f=fetch(spec['url'],raw/(asset+'_'+k+'.jpg'))
-    assert hashlib.md5(f.read_bytes()).hexdigest()==spec['md5']
-    return np.asarray(Image.open(f).convert('RGB'),dtype=np.float32)
 
-# Store +Y tangent normals in RG, ambient occlusion in B and roughness in A.
-def save(name,rgb,packed):
-    for suffix,arr in [('_Base.jpg',rgb),('_Surface.png',packed)]:
-        Image.fromarray(np.clip(arr,0,255).astype('uint8')).save(out/(name+suffix),quality=96,subsampling=0)
-for name,asset in [('Boards','old_wooden_floor_02'),('Lime','painted_plaster_wall'),('Walnut','wood_cabinet_worn_long'),('Patina','fine_grained_wood'),('Damask','decrepit_wallpaper')]:
-    base=scan(asset,'Diffuse')
-    n=scan(asset,'nor_gl')
-    mask=scan(asset,'arm')
-    if name=='Lime':
-        base=base*[1.05,1.055,.96]
-    if name=='Boards':
-        base=base**.85*2.04*[.92,1.04,1.36]
-    if name=='Patina':
-        base=base.mean(axis=2,keepdims=True)*np.array([1.97,1.97,1.97])+64
-        mask[:,:,1]=mask[:,:,1]*.68
-    if name=='Walnut':
-        base=base*[1.03,1.16,1.38]
-        mask[:,:,1]=mask[:,:,1]*.7
-    save(name,base,np.dstack([n[:,:,:2],mask[:,:,:2]]))
+def scan(asset, k, size):
+    meta = fetch("https://api.polyhaven.com/files/" + asset, raw / (asset + ".json"))
+    spec = json.loads(meta.read_text())[k][size]["jpg"]
+    f = fetch(spec["url"], raw / (asset + "_" + size + "_" + k + ".jpg"))
+    assert hashlib.md5(f.read_bytes()).hexdigest() == spec["md5"]
+    return np.asarray(Image.open(f).convert("RGB"), dtype=np.float32)
 
-def crop(asset,u,v,w,h):
-    f=fetch('https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/'+asset+'.jpg',raw/(asset+'.jpg'))
-    im=Image.open(f)
-    im.draft('RGB',(4096,2048))
-    x,y=im.size
-    return im.crop((int(x*(u-w/2)),int(y*(v-h/2)),int(x*(u+w/2)),int(y*(v+h/2)))).resize((1024,1024),Image.Resampling.LANCZOS)
-sheet=Image.new('RGB',(2048,2048))
-for i,region in enumerate([('lake_pier',.238,.424,.157,.26),('drakensberg_solitary_mountain',.35,.51,.25,.25),('autumn_forest_01',.28,.49,.14,.32)]):
-    img=ImageOps.grayscale(crop(*region))
-    sheet.paste(ImageOps.colorize(img,'#231f19','#c8b999'),(i%2*1024,i//2*1024))
-night=crop('lakeside_night',.68,.435,.155,.39).filter(ImageFilter.GaussianBlur(4))
-sheet.paste(ImageOps.colorize(ImageOps.grayscale(night),'#060d13','#48627c'),(1024,1024))
-sheet.save(out/'Prints_Base.jpg',quality=94)
-dial=Image.new('RGB',(1024,128),'#191914')
-d=ImageDraw.Draw(dial)
-def label(x,y,txt,size):
-    d.text((x,y),txt,font=ImageFont.truetype('DejaVuSans.ttf',size),fill='#d9be88')
+
+def save(name, rgb, packed):
+    for suffix, arr in [("_Base.jpg", rgb), ("_Surface.png", packed)]:
+        Image.fromarray(np.clip(arr, 0, 255).astype("uint8")).save(
+            out / (name + suffix), quality=94, subsampling=0
+        )
+
+
+def surface(name, asset, size):
+    base = scan(asset, "Diffuse", size)
+    n = scan(asset, "nor_gl", size)
+    mask = scan(asset, "arm", size)
+    if name == "Lime":
+        # Keep the measured fine plaster relief under a low-contrast coat of emulsion.
+        coat = scan("white_stucco", "Diffuse", "2k")
+        base = coat * 0.49 + base * 0.51
+        n[:, :, :2] = 127.5 + (n[:, :, :2] - 127.5) * 0.45
+        mask[:, :, 0] = 0.43 * mask[:, :, 0] + 145
+        mask[:, :, 1] = 0.64 * mask[:, :, 1] + 30
+    if name == "Boards":
+        # A less saturated oiled finish. Preserve plank boundaries in every channel.
+        base = base * 0.59 + base.mean(axis=2, keepdims=True) * 0.41
+        mask[:, :, 1] = mask[:, :, 1] * 0.82 + 14
+        mask[:, :, 0] = mask[:, :, 0] * 0.69 + 79
+    if name == "Walnut":
+        base = base * 0.67 + base.mean(axis=2, keepdims=True) * 0.33 + 12
+        mask[:, :, 1] = mask[:, :, 1] * 0.73
+    packed = np.dstack([n[:, :, :2], mask[:, :, :2]])
+    # Quantise microvariation below the useful range of the final block compression.
+    packed = np.rint(packed / 3) * 3
+    if name == "Boards":
+        # Resolve the four channels independently. Normal/AO data is not premultiplied.
+        import cv2
+
+        packed = cv2.resize(packed, (2048, 2048), interpolation=cv2.INTER_AREA)
+    save(name, base, packed)
+
+
+surface("Lime", "plastered_wall_02", "2k")
+surface("Walnut", "wood_cabinet_worn_long", "2k")
+surface("Boards", "old_wooden_floor_01", "4k")
+
+from zipfile import ZipFile
+
+archive = fetch("https://ambientcg.com/get?file=Metal032_1K-JPG.zip", raw / "metal.zip")
+with ZipFile(archive) as z:
+
+    def metal(k):
+        with z.open("Metal032_1K-JPG_" + k + ".jpg") as f:
+            return np.array(Image.open(f), dtype=np.float32)
+
+    base = metal("Color").mean(axis=2, keepdims=True) * np.array([1.59, 1.59, 1.55])
+    metallic = metal("Metalness")
+    assert metallic.min() == 255
+    mask = np.dstack([metal("NormalGL")[:, :, :2], metallic, metal("Roughness")])
+    save("Alloy", base, mask)
+
+
+def crop(asset, u, v, w, h):
+    f = fetch(
+        "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/" + asset + ".jpg",
+        raw / (asset + ".jpg"),
+    )
+    im = Image.open(f)
+    im.draft("RGB", (4096, 2048))
+    x, y = im.size
+    return im.crop(
+        (int(x * (u - w / 2)), int(y * (v - h / 2)), int(x * (u + w / 2)), int(y * (v + h / 2)))
+    ).resize((1024, 1024), Image.Resampling.LANCZOS)
+
+
+sheet = Image.new("RGB", (2048, 2048))
+for i, region in enumerate(
+    [
+        ("lake_pier", 0.48, 0.49, 0.242, 0.278),
+        ("drakensberg_solitary_mountain", 0.35, 0.51, 0.25, 0.25),
+        ("autumn_forest_01", 0.28, 0.49, 0.14, 0.32),
+    ]
+):
+    img = ImageOps.grayscale(crop(*region))
+    sheet.paste(ImageOps.colorize(img, "#231f19", "#c8b999"), (i % 2 * 1024, i // 2 * 1024))
+night = crop("lakeside_night", 0.68, 0.435, 0.155, 0.39).filter(ImageFilter.GaussianBlur(4))
+sheet.paste(ImageOps.colorize(ImageOps.grayscale(night), "#060d13", "#48627c"), (1024, 1024))
+sheet.save(out / "Prints_Base.jpg", quality=94)
+dial = Image.new("RGB", (1024, 128), "#191914")
+d = ImageDraw.Draw(dial)
+
+
+def label(x, y, txt, size):
+    d.text((x, y), txt, font=ImageFont.truetype("DejaVuSans.ttf", size), fill="#d9be88")
+
+
 for i in range(101):
-    x=37+9.5*i
-    d.line((x,56,x,56-(29 if i%5==0 else 14)),fill='#cfb689',width=2)
-    if i%10==0:label(x-12,4,str(88+i//5),17)
-for i,place in enumerate(['GELO','NORTE','COSTA','VALE','PORTO','SERRA','FAROL','LAGO']):
-    label(25+125*i,69,place,17)
-label(372,98,'S  I  N  A  L    /    R X   4 7',19)
-d.line((644,1,644,97),fill='#ed5834',width=6)
-dial.save(out/'Dial_Base.jpg',quality=98)
+    x = 37 + 9.5 * i
+    d.line((x, 56, x, 56 - (29 if i % 5 == 0 else 14)), fill="#cfb689", width=2)
+    if i % 10 == 0:
+        label(x - 12, 4, str(88 + i // 5), 17)
+for i, place in enumerate(["GELO", "NORTE", "COSTA", "VALE", "PORTO", "SERRA", "FAROL", "LAGO"]):
+    label(25 + 125 * i, 69, place, 17)
+label(372, 98, "S  I  N  A  L    /    R X   4 7", 19)
+d.line((644, 1, 644, 97), fill="#ed5834", width=6)
+dial.save(out / "Dial_Base.jpg", quality=98)

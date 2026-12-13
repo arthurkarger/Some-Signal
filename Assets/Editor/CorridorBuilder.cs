@@ -16,6 +16,7 @@ public static class CorridorBuilder
     const string ScenePath = Root + "/Corridor.unity";
     const string Art = "Assets/Art/";
     const string URP = "Packages/com.unity.render-pipelines.universal/";
+    const int FloorLayer = 27;
     static bool Mobile => EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android;
 
 #pragma warning disable 0649 // Fields populated by JsonUtility.
@@ -46,7 +47,7 @@ public static class CorridorBuilder
     static void FirstImport()
     {
         if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if (!File.Exists(ScenePath) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
+        if ((!File.Exists(ScenePath) || !File.Exists(Root + "/Relay_Emerald.mat")) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
             Generate();
     }
 
@@ -83,11 +84,12 @@ public static class CorridorBuilder
         var pipeline = GetOrCreate("RelayPipeline.asset", () => UniversalRenderPipelineAsset.Create(renderer));
         pipeline.supportsHDR = true;
         pipeline.msaaSampleCount = 1;
-        pipeline.renderScale = Mobile ? .9f : 1f;
+        pipeline.renderScale = 1f;
         pipeline.useSRPBatcher = true;
         pipeline.supportsCameraOpaqueTexture = false;
         pipeline.supportsCameraDepthTexture = false;
         var settings = new SerializedObject(pipeline);
+        settings.FindProperty("m_ReflectionProbeBlending").boolValue = true;
         settings.FindProperty("m_ReflectionProbeBoxProjection").boolValue = true;
         settings.FindProperty("m_MainLightShadowsSupported").boolValue = false;
         settings.FindProperty("m_AdditionalLightShadowsSupported").boolValue = false;
@@ -109,7 +111,7 @@ public static class CorridorBuilder
         return effect;
     }
 
-    static void Grade()
+    static Volume Grade()
     {
         var volume = new GameObject("Evening grade").AddComponent<Volume>();
         volume.isGlobal = true;
@@ -117,13 +119,18 @@ public static class CorridorBuilder
         volume.sharedProfile = profile;
         Effect<Tonemapping>(profile).mode.Override(TonemappingMode.ACES);
         var color = Effect<ColorAdjustments>(profile);
-        color.postExposure.Override(.26f);
+        color.postExposure.Override(.38f);
         color.saturation.Override(-12f);
-        color.contrast.Override(-4f);
+        color.contrast.Override(-7f);
+        var grain = Effect<FilmGrain>(profile);
+        grain.type.Override(FilmGrainLookup.Thin1);
+        grain.intensity.Override(.045f);
+        grain.response.Override(.8f);
         var bloom = Effect<Bloom>(profile);
-        bloom.intensity.Override(.065f);
-        bloom.threshold.Override(1.17f);
-        bloom.scatter.Override(.52f);
+        bloom.intensity.Override(.105f);
+        bloom.threshold.Override(1.03f);
+        bloom.scatter.Override(.54f);
+        return volume;
     }
 
     static Dictionary<string, Material> Finishes(Interior spec)
@@ -144,6 +151,9 @@ public static class CorridorBuilder
             mat.SetTexture("_Surface", f.strength > 0 ? Load<Texture2D>(source + "_Surface.png") : null);
             mat.SetTexture("_Transport", map);
             mat.SetColor("_Tint", color);
+            mat.SetTexture("_Residue", Load<Texture2D>(Art + "Surfaces/Damask_Base.jpg"));
+            mat.SetFloat("_Floor", f.name == "Boards" ? 1 : 0);
+            mat.enableInstancing = true;
             mat.SetFloat("_Metal", f.metal);
             mat.SetFloat("_Rough", f.rough);
             mat.SetFloat("_Strength", f.strength);
@@ -186,7 +196,16 @@ public static class CorridorBuilder
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 r.receiveShadows = false;
                 r.lightProbeUsage = LightProbeUsage.Off;
-                r.reflectionProbeUsage = ReflectionProbeUsage.Simple;
+                r.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+                if (r.name.EndsWith("_Boards")) r.gameObject.layer = FloorLayer;
+                // Only the minute inlays and switch screws disappear at a distance.
+                if (r.name.StartsWith("Sconce_Plate_Brass") || r.name.StartsWith("Sconce_Power_Brass") ||
+                    r.name == "Cabinet_Mail_Flap" || r.name == "Cabinet_Mail_Brass")
+                {
+                    var lod = r.gameObject.AddComponent<LODGroup>();
+                    lod.SetLODs(new[] { new LOD(.012f,new Renderer[]{ r }) });
+                    lod.RecalculateBounds();
+                }
                 var flags = StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic;
                 if (file == "House" || file == "Door") flags |= StaticEditorFlags.OccluderStatic;
                 GameObjectUtility.SetStaticEditorFlags(r.gameObject, flags);
@@ -207,7 +226,7 @@ public static class CorridorBuilder
         probe.boxProjection = true;
         probe.mode = ReflectionProbeMode.Custom;
         probe.customBakedTexture = Load<Cubemap>(Art + "Lighting/" + name + ".exr");
-        probe.intensity = .86f;
+        probe.intensity = 1f;
     }
 
     static void Collision()
@@ -231,7 +250,7 @@ public static class CorridorBuilder
         Box(4.26f,.35f,7.517f,1.32f,.7f,.234f);
     }
 
-    static void Player()
+    static void Player(Volume grade)
     {
         var player = new GameObject("Player");
         player.transform.position = new Vector3(0,.04f,1);
@@ -254,9 +273,21 @@ public static class CorridorBuilder
         camera.allowHDR = true;
         var data = camera.GetUniversalAdditionalCameraData();
         data.renderPostProcessing = true;
-        data.antialiasing = Mobile ? AntialiasingMode.FastApproximateAntialiasing :
-            AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-        data.antialiasingQuality = AntialiasingQuality.High;
+        data.antialiasing = AntialiasingMode.TemporalAntiAliasing;
+        data.taaSettings.quality = Mobile ? TemporalAAQuality.High : TemporalAAQuality.VeryHigh;
+        data.taaSettings.baseBlendFactor = .84f;
+        data.taaSettings.jitterScale = .87f;
+        data.taaSettings.contrastAdaptiveSharpening = .15f;
+        var optics = cam.AddComponent<RelayOptics>();
+        optics.floor = 1 << FloorLayer;
+        optics.boards = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+            .Where(r => r.gameObject.layer == FloorLayer).Cast<Renderer>().ToArray();
+        optics.grade = grade;
+        optics.samples = JsonUtility.FromJson<RelayOptics.Field>(Load<TextAsset>(Art+"Lighting/Irradiance.json").text).samples;
+        if (optics.samples.Length != 108 || optics.boards.Length != 5)
+            throw new InvalidDataException("Invalid probe field or floor layer");
+        var group = new GameObject("Spatial irradiance").AddComponent<LightProbeGroup>();
+        group.probePositions = optics.samples.Select(p => p.position).ToArray();
         cam.AddComponent<AudioListener>();
         player.AddComponent<CorridorWalk>().view = cam.transform;
     }
@@ -272,11 +303,10 @@ public static class CorridorBuilder
         var spec = JsonUtility.FromJson<Interior>(Load<TextAsset>(Art + "Interior.json").text);
         Assemble(spec, Finishes(spec));
         Probe("Entry",new Vector3(0,1.38f,3.16f),new Vector3(0,1.29f,2.65f),new Vector3(2,2.65f,5.4f));
-        Probe("Bend",new Vector3(0,1.38f,7.87f),new Vector3(0,1.29f,7.25f),new Vector3(2.05f,2.65f,4.25f));
+        Probe("Bend",new Vector3(0,1.38f,7.92f),new Vector3(0,1.29f,7.25f),new Vector3(2.05f,2.65f,4.25f));
         Probe("Gallery",new Vector3(4.21f,1.38f,8.36f),new Vector3(3.81f,1.29f,8.36f),new Vector3(5.7f,2.65f,2));
         Collision();
-        Player();
-        Grade();
+        Player(Grade());
         if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new IOException(ScenePath);
         StaticOcclusionCulling.smallestOccluder = .62f;
         StaticOcclusionCulling.smallestHole = .14f;

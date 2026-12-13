@@ -5,7 +5,7 @@ using UnityEngine;
 // Synchronous import rules also apply to clean GameCI checkouts with no Library cache.
 sealed class RelayImport : AssetPostprocessor
 {
-    public override uint GetVersion() => 2;
+    public override uint GetVersion() => 3;
 
     void OnPreprocessModel()
     {
@@ -37,8 +37,8 @@ sealed class RelayImport : AssetPostprocessor
         t.mipmapEnabled = true;
         t.wrapMode = baked || probe ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         t.filterMode = FilterMode.Trilinear;
-        t.anisoLevel = baked || probe ? 1 : 4;
-        t.maxTextureSize = 2048;
+        t.anisoLevel = probe ? 1 : baked ? 4 : 8;
+        t.maxTextureSize = baked || assetPath.EndsWith("Boards_Base.jpg") ? 4096 : 2048;
         if (probe)
         {
             t.textureShape = TextureImporterShape.TextureCube;
@@ -51,7 +51,7 @@ sealed class RelayImport : AssetPostprocessor
         var a = t.GetPlatformTextureSettings("Android");
         a.name = "Android";
         a.overridden = true;
-        a.maxTextureSize = probe ? 128 : 2048;
+        a.maxTextureSize = t.maxTextureSize;
         a.format = probe ? TextureImporterFormat.RGBAHalf :
             baked || packed || assetPath.Contains("Dial_") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
         t.SetPlatformTextureSettings(a);
