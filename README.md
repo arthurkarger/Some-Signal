@@ -1,58 +1,53 @@
 # Some Signal · A casa do retransmissor
 
-Corredor estático em primeira pessoa na Unity **6000.0.83f1**, com URP 17.0.4. O rádio, os botões e as portas fazem parte da decoração. A cena não tem eventos, sustos ou interações.
+Um corredor residencial em primeira pessoa na Unity **6000.0.83f1** com URP **17.0.4**. A casa tem paredes pintadas, piso de madeira, uma janela de guilhotina e um rádio no aparador. Não há inimigos, sustos ou eventos programados.
 
-![Vista da entrada com a janela ao fundo](Docs/Entry.jpg)
+![Vista da entrada](Docs/Review/Entry.png)
 
-As imagens desta página são prévias no Blender dos FBX reimportados com o lightmap final. A prévia usa AgX e aproxima os reflexos. O jogo usa ACES, projeção local das sondas, compressão e pós-processamento da Unity.
-
-| Aparador e receptor | Segundo trecho |
+| Aparelho de rádio | Galeria |
 | --- | --- |
-| ![Rádio e livros](Docs/Console.jpg) | ![Radiador e porta de saída](Docs/Gallery.jpg) |
+| ![Aparador e luminária de leitura](Docs/Review/Radio.png) | ![Segundo trecho do corredor](Docs/Review/Door.png) |
 
-[Ver os painéis, a maçaneta e o interruptor de perto](Docs/Door.jpg)
+[Comparação de iluminação e relatório técnico](Docs/Lighting.md) · [Referências e créditos dos materiais](Docs/References.md)
 
 ## Abrir e jogar
 
-1. Abra a raiz no Unity Hub com o editor indicado acima e deixe o Package Manager concluir a importação.
-2. Em um checkout novo, o editor gera `Assets/Generated/Corridor.unity`. Ao atualizar uma cópia com a cena antiga ou trocar de plataforma, execute **Some Signal → Generate corridor**. O comando salva novamente a cena gerada.
-3. Use WASD e mouse no PC. Esc libera o cursor e um clique recupera o foco. No Android, mova o analógico esquerdo e arraste o dedo direito para olhar ao redor.
+1. Abra a raiz no Unity Hub e deixe o Package Manager concluir a importação.
+2. Em um checkout novo, o editor gera `Assets/Generated/Corridor.unity`. Ao mudar de plataforma ou atualizar uma cópia existente, use **Some Signal → Generate corridor** para regenerar a cena.
+3. No PC, use WASD e mouse. Esc libera o cursor e um clique retoma o controle. No Android, arraste à esquerda para mover com o analógico invisível e à direita para olhar em volta.
 
-O fluxo **Build Some Signal APK** do [Evergrove-unityport](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-some-signal.yml) obtém a main deste repositório, verifica a arte offline e chama `SomeSignalAndroidBuild.Build`. O identificador continua sendo `com.somesignal.game`. O APK é o arquivo `SomeSignal.apk` do artefato `Some-Signal-Android`.
+O fluxo [Build Some Signal APK](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-some-signal.yml) do Evergrove-unityport obtém a main deste repositório e chama `SomeSignalAndroidBuild.Build`. O identificador Android é `com.somesignal.game`. O APK está no artefato `Some-Signal-Android`. As capturas do editor ficam no artefato `Some-Signal-Review`.
 
-## Cena e materiais
+## Conteúdo
 
-O corredor tem 1,92 m de largura e pé-direito de 2,58 m. A altura da câmera é 1,64 m. A janela recuada e as luminárias marcam a curva. O receptor de madeira e latão, com escala em português, define a identidade visual da casa.
+O corredor tem 1,92 m de largura e 2,58 m de altura. A câmera fica a 1,64 m do ponto de origem do jogador, com campo vertical de 59°. Seis arquivos FBX contêm 157 malhas, 53.159 triângulos e 24 acabamentos compartilhados. A colisão é independente da geometria visível.
 
-Os seis FBX contêm 115 malhas trianguladas em setores, 22.174 triângulos e 17 acabamentos compartilhados. A geometria de colisão é independente. As paredes e o piso são superfícies voltadas para dentro. Os perfis dos rodapés e sancas têm seções abertas no lado oculto. A trama do rádio foi projetada de uma malha densa sobre uma superfície de dois triângulos por interseção de raios.
+UV0 usa escala métrica. O albedo é sRGB, com normais tangentes XY, oclusão e rugosidade empacotadas em RGBA linear. A metalicidade é constante por acabamento. A segunda coordenada UV recebe luz direta, indireta e visibilidade. O deslocamento das sombras é calculado na geometria, sem projetores de sombra em tempo real.
 
-- UV0 usa metros e dimensões físicas dos materiais. Albedo em sRGB. As texturas lineares `_Surface` armazenam XY da normal tangente, oclusão e rugosidade em RGBA. A fração metálica é constante por acabamento.
-- UV1 da malha (UV2 na Unity) endereça um atlas de 2048 × 2048. O Cycles calcula a luz difusa direta e indireta, com três rebotes difusos e fontes de área. O shader lê o quadrado da amostra linear multiplicado por quatro. Este lightmap independente da Unity pode ser importado em CI sem GPU.
-- Três panoramas HDR do próprio cenário alimentam reflection probes locais. O vidro da janela combina uma paisagem noturna e reflexos, sem transparência em tempo real.
-- A cena usa oclusão estática calculada pelo editor, static batching, SRP Batcher e nenhuma luz em tempo real. A câmera recebe ACES, ajuste de exposição e bloom sutil.
-- Android usa escala de renderização de 90%, FXAA, mipmaps e ASTC 4×4 ou 6×6. Os cubemaps HDR usam RGBAHalf com faces de 128 px. PC usa escala integral, SMAA alto e faces de 256 px.
+## Recalcular só a luz
 
-## Recriar a arte
-
-Para abrir a cena na Unity basta o conteúdo versionado. Os passos abaixo são para alterar a geometria ou a iluminação. Use Blender 4.3.2 com Cycles e FBX, Python 3, curl e a fonte DejaVu Sans. Execute a partir da raiz.
+O jogo e a CI usam os mapas versionados. A autoria de iluminação parte dos FBX publicados e conserva as ilhas UV. Ambiente testado em Linux com Blender 4.3.2, GCC, OpenMP e Embree 4.3.3. A compilação precisa dos cabeçalhos do pacote libembree-dev e da biblioteca libembree4.so.4. Use um ambiente Python com NumPy, OpenCV, Pillow e OpenEXR.
 
 ```sh
-python3 -m pip install numpy scipy pillow xatlas==0.0.11
-export ATLAS_PYTHON="$(command -v python3)"
-# Opcional, apenas para refazer as texturas com os scans originais
-python3 Tools/surfaces.py ../relay-scan-cache
-# Refazer geometria, atlas, bake e capturas
-blender -b --python-exit-code 1 --python Tools/build_models.py -- --author
-blender -b --python-exit-code 1 --python Tools/build_models.py -- --finish --grille
-# Verificar a integridade e reimportar os FBX
+python3 -m pip install numpy opencv-python-headless pillow OpenEXR
+python3 Tools/relight.py
+python3 Tools/measure_light.py
 blender -b --python-exit-code 1 --python Tools/build_models.py
 blender -b --python-exit-code 1 --python Tools/check_fbx.py -- --preview
 ```
 
-O primeiro passo de autoria salva `Tools/Geometry.blend`. O segundo salva `Tools/Relay.blend` com luzes e materiais, exporta os FBX e atualiza os hashes em `Tools/bake.json`. Preserve os FBX e o atlas gerados juntos. Um novo empacotamento das ilhas muda as coordenadas do lightmap. O comando padrão chamado pelo Evergrove verifica esse conjunto, sem refazer a iluminação a cada APK.
+Ajuste fluxos, dimensões e temperaturas em `Tools/emitters.py` antes de recalcular. A prévia do Blender serve para verificar o posicionamento e a luz difusa. Para conferir a resposta final do shader use **Some Signal → Capture corridor**. Os arquivos são salvos em `build/Review`.
 
-## Validação de desempenho
+## Autoria de geometria e materiais
 
-60 FPS é a meta no S24 Ultra. Um quadro precisa caber em 16,67 ms. Em um aparelho físico, medir tempos de CPU e GPU na entrada, junto ao rádio e olhando de volta da porta final, inclusive após dez minutos. Registrar resolução, aquecimento e percentis de tempo de quadro. A contagem de triângulos e a conclusão da build não medem o desempenho no aparelho.
+Estes comandos opcionais recriam os modelos e as UVs. Use-os apenas quando for mudar a arte. O gerador das texturas usa curl e as fontes DejaVu Sans e Serif.
 
-[Referências e créditos](Docs/References.md)
+```sh
+python3 -m pip install xatlas==0.0.11
+export ATLAS_PYTHON="$(command -v python3)"
+python3 Tools/surfaces.py ../relay-scan-cache
+blender -b --python-exit-code 1 --python Tools/build_models.py -- --author
+blender -b --python-exit-code 1 --python Tools/build_models.py -- --finish --grille
+```
+
+O primeiro passo salva `Tools/Geometry.blend`. O segundo exporta os FBX, salva `Tools/Relay.blend` e chama o mesmo cálculo de luz. Os arquivos Blender intermediários ficam locais. O manifesto em `Tools/bake.json` protege a associação entre modelos, superfícies, configuração de autoria e dados de iluminação.
