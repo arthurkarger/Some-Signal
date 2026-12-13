@@ -5,7 +5,7 @@ using UnityEngine;
 // Synchronous import rules also apply to clean GameCI checkouts with no Library cache.
 sealed class RelayImport : AssetPostprocessor
 {
-    public override uint GetVersion() => 4;
+    public override uint GetVersion() => 5;
 
     void OnPreprocessModel()
     {
@@ -28,18 +28,30 @@ sealed class RelayImport : AssetPostprocessor
         var t = (TextureImporter)assetImporter;
         bool probe = assetPath.EndsWith(".exr");
         bool directional = assetPath.EndsWith("Direction.png");
-        bool baked = directional || assetPath.EndsWith("Transport.png");
+        bool direct = assetPath.EndsWith("Transport.png");
+        bool lut = assetPath.EndsWith("SplitSum.png");
+        bool baked = !probe && assetPath.StartsWith("Assets/Art/Lighting/", StringComparison.Ordinal);
         bool packed = assetPath.EndsWith("_Surface.png");
         t.textureType = TextureImporterType.Default;
         t.sRGBTexture = !probe && !baked && !packed;
-        t.alphaSource = packed || directional ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+        t.alphaSource = packed || directional || direct ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
         t.alphaIsTransparency = false;
         t.isReadable = false;
-        t.mipmapEnabled = true;
+        t.mipmapEnabled = !lut;
         t.wrapMode = baked || probe ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         t.filterMode = FilterMode.Trilinear;
         t.anisoLevel = probe ? 1 : baked ? 4 : 8;
         t.maxTextureSize = baked || assetPath.EndsWith("Boards_Base.jpg") ? 4096 : 2048;
+        if (baked)
+        {
+            // Preserve linear data and the independent fourth source on desktop.
+            var pc = t.GetPlatformTextureSettings("Standalone");
+            pc.name = "Standalone";
+            pc.overridden = true;
+            pc.maxTextureSize = t.maxTextureSize;
+            pc.format = lut ? TextureImporterFormat.RGBA32 : TextureImporterFormat.BC7;
+            t.SetPlatformTextureSettings(pc);
+        }
         if (probe)
         {
             t.textureShape = TextureImporterShape.TextureCube;
@@ -53,7 +65,7 @@ sealed class RelayImport : AssetPostprocessor
         a.name = "Android";
         a.overridden = true;
         a.maxTextureSize = t.maxTextureSize;
-        a.format = probe ? TextureImporterFormat.RGBAHalf :
+        a.format = lut ? TextureImporterFormat.RGBA32 : probe ? TextureImporterFormat.RGBAHalf :
             baked || packed || assetPath.Contains("Dial_") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
         t.SetPlatformTextureSettings(a);
     }

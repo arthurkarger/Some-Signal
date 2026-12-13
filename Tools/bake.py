@@ -309,7 +309,7 @@ def finish():
 
 
 def hashes():
-    files = [p for p in art.rglob("*") if p.suffix in [".png", ".exr", ".jpg", ".json", ".fbx"]]
+    files = [p for p in art.rglob("*") if p.suffix in [".png", ".exr", ".jpg", ".json", ".fbx", ".bytes"]]
     files.extend(
         tools / f
         for f in (
@@ -320,6 +320,11 @@ def hashes():
             "finish_light.py",
             "irradiance.py",
             "directions.py",
+            "transport.cpp",
+            "export_transport.py",
+            "pack_lighting.py",
+            "emitters.py",
+            "relight.py",
         )
     )
     (tools / "bake.json").write_text(

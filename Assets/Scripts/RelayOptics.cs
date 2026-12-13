@@ -1,19 +1,14 @@
-using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-// This scene is static. View changes are the only reason to refresh the planar reflection.
+// Refresh the HDR reflection only when the view or illumination changes.
 [RequireComponent(typeof(Camera))]
 [DefaultExecutionOrder(100)]
 public sealed class RelayOptics : MonoBehaviour
 {
-    [Serializable] public struct Probe
-    {
-        public Vector3 position, dc, x, y, z;
-    }
-    [Serializable] public sealed class Field { public Probe[] samples; }
-    public Probe[] samples;
+    public RelayCircuit circuit;
+    int lastRevision = -1;
     public Volume grade;
     public LayerMask floor;
     public Renderer[] boards;
@@ -42,7 +37,7 @@ public sealed class RelayOptics : MonoBehaviour
 
     void LateUpdate()
     {
-        if (adjustments && samples != null && samples.Length != 0)
+        if (adjustments && circuit && circuit.Data!=null)
         {
             float targetEV = Meter(transform.position,transform.forward);
             float current = adjustments.postExposure.value;
@@ -55,20 +50,11 @@ public sealed class RelayOptics : MonoBehaviour
     // Meter directional irradiance without GPU readback or frame-to-frame brightness feedback.
     public float Meter(Vector3 origin, Vector3 forward)
     {
-        float sum = 0, weights = 0;
-        for (int i=0;i<samples.Length;i++)
-        {
-            var s = samples[i];
-            float d2 = (origin-s.position).sqrMagnitude;
-            if (d2 > 4) continue;
-            float t = (1-d2*.25f)/(.125f+d2);
-            float w = t*t;
-            var incident = s.x*forward.x + s.y*forward.y + s.z*forward.z;
-            sum += Mathf.Max(.004f,Vector3.Dot(s.dc+.58f*incident,Luma))*w;
-            weights += w;
-        }
-        if (weights == 0) return .49f;
-        return Mathf.Clamp(.49f+.27f*Mathf.Log(.078f/(sum/weights),2),.22f,.89f);
+        // Incident luminance in cd/m². A narrow adaptation range keeps a
+        // power cut dark instead of metering the remaining window up to white.
+        float luminance = 40*Vector3.Dot(circuit.SampleIndirect(origin,.58f*forward),Luma);
+        float ev100 = Mathf.Log(Mathf.Max(.01f,luminance)*100/12.5f,2);
+        return Mathf.Clamp(.31f+.23f*(4.5f-ev100),-.12f,.94f);
     }
 
     public void UpdateReflection(Camera source)
@@ -82,9 +68,10 @@ public sealed class RelayOptics : MonoBehaviour
         var tr = source.transform;
         int width = Mathf.Clamp(source.pixelWidth/2,256,Application.isMobilePlatform ? 1024 : 1600);
         int height = Mathf.Max(64,Mathf.RoundToInt(width/source.aspect));
-        if (valid && target && target.IsCreated() && width==target.width && height==target.height &&
+        if (valid && lastRevision==circuit.Revision && target && target.IsCreated() && width==target.width && height==target.height &&
             tr.position==lastPosition && tr.rotation==lastRotation && Mathf.Approximately(lastFov,source.fieldOfView)) return;
 
+        Shader.SetGlobalFloat(Enabled,0);
         if (!mirror)
         {
             var go = new GameObject("Varnish reflection") { hideFlags=HideFlags.HideAndDontSave };
@@ -133,6 +120,7 @@ public sealed class RelayOptics : MonoBehaviour
         lastPosition = tr.position;
         lastRotation = tr.rotation;
         lastFov = source.fieldOfView;
+        lastRevision = circuit.Revision;
         valid = true;
     }
 
@@ -151,6 +139,7 @@ public sealed class RelayOptics : MonoBehaviour
     public void Release()
     {
         ReleaseTexture();
+        Shader.SetGlobalFloat(Enabled,0);
         if (!mirror) return;
         if (Application.isPlaying) Destroy(mirror.gameObject);
         else DestroyImmediate(mirror.gameObject);

@@ -34,15 +34,18 @@ def verify():
     image = bpy.data.images.load(str(lighting / "Direction.png"))
     image.colorspace_settings.name = "Non-Color"
     image.alpha_mode = "CHANNEL_PACKED"
-    assert tuple(image.size) == (1024, 1024)
-    field = np.empty(1024 * 1024 * 4, dtype=np.float32)
+    assert tuple(image.size) == (2048, 2048)
+    field = np.empty(2048 * 2048 * 4, dtype=np.float32)
     image.pixels.foreach_get(field)
     rgba = field.reshape(-1, 4)
     assert np.isfinite(rgba).all() and np.ptp(rgba[:, 3]) > 0.5
     assert np.max(np.linalg.norm(2 * rgba[:, :3] - 1, axis=1)) < 1.02
     probes = json.loads((lighting / "Irradiance.json").read_text())["samples"]
-    assert len(probes) == 108
+    assert len(probes) == 192
+    for name in ["Entry", "Bend", "Gallery"]:
+        assert (lighting / (name + ".bytes")).stat().st_size == 4893364
     for sample in probes:
+        assert sample["validity"] > 0.9 and len(sample["basis"]) == 6
         assert all(np.isfinite(sample[k][a]) for k in ("position", "dc", "x", "y", "z") for a in "xyz")
         assert min(sample["dc"].values()) > 0
     print("Verified offline Blender bake", len(finishes), "finishes", len(probes), "probes")
@@ -85,5 +88,6 @@ elif "--finish" in sys.argv:
     import bake
 
     bake.finish()
+    subprocess.run([os.getenv("ATLAS_PYTHON", "python3"), str(tools / "relight.py")], check=True)
 else:
     verify()

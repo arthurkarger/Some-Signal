@@ -34,6 +34,10 @@ static class RelayReview
         var profile = optics.grade.sharedProfile;
         profile.TryGet<ColorAdjustments>(out var color);
         float exposure = color.postExposure.value;
+        var circuit = optics.circuit;
+        var saved = new float[6];
+        for (int k=0;k<6;k++) saved[k]=circuit.GetLevel((RelayCircuit.Lamp)k);
+        bool post = data.renderPostProcessing;
         string path = Path.GetFullPath("build/Review");
         try
         {
@@ -43,6 +47,8 @@ static class RelayReview
                 Debug.LogWarning("Cannot render a review with this editor backend");
                 return;
             }
+            circuit.Bind();
+            Shader.SetGlobalFloat("_RelayDebug",0);
             target.Create();
             camera.targetTexture = target;
             data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
@@ -70,9 +76,36 @@ static class RelayReview
             Still("Window",new Vector3(.24f,1.64f,6.65f),new Vector3(-.25f,1.45f,9.32f));
             Still("Door",new Vector3(-.27f,1.64f,8.34f),new Vector3(5.6f,1.48f,8.36f));
             Still("Reverse",new Vector3(-.05f,1.64f,6.98f),new Vector3(0,1.48f,1));
+            var eye0=new Vector3(0,1.64f,1);
+            var aim=new Vector3(0,1.64f,6);
+            string[] views={ "DirectDiffuse", "IndirectDiffuse", "DirectSpecular", "IndirectSpecular",
+                             "Visibility", "Density", "Emission" };
+            for (int j=0;j<views.Length;j++)
+            {
+                // Keep the reflection capture in the normal lit state.
+                Shader.SetGlobalFloat("_RelayDebug",0);
+                camera.transform.SetPositionAndRotation(eye0,Quaternion.identity);
+                optics.UpdateReflection(camera);
+                Shader.SetGlobalFloat("_RelayDebug",j+1);
+                Still(views[j],eye0,aim);
+            }
+            Shader.SetGlobalFloat("_RelayDebug",0);
+            Measure(camera,data,eye0,aim,"nominal");
+            data.renderPostProcessing=post;
+            camera.targetTexture=target;
+            circuit.SetLevel(RelayCircuit.Lamp.Entry,0);
+            Still("EntryOff",eye0,aim);
+            for (int k=0;k<5;k++) circuit.SetLevel((RelayCircuit.Lamp)k,0);
+            Still("WindowOnly",eye0,aim);
+            circuit.SetLevel(RelayCircuit.Lamp.Night,0);
+            Still("AllOff",eye0,aim);
+            Measure(camera,data,eye0,aim,"off");
         }
         finally
         {
+            Shader.SetGlobalFloat("_RelayDebug",0);
+            for (int k=0;k<6;k++) circuit.SetLevel((RelayCircuit.Lamp)k,saved[k]);
+            data.renderPostProcessing=post;
             color.postExposure.value = exposure;
             camera.transform.SetPositionAndRotation(pos,rot);
             camera.fieldOfView = fov;
@@ -84,6 +117,43 @@ static class RelayReview
             target.Release();
             Object.DestroyImmediate(target);
             Object.DestroyImmediate(pixels);
+        }
+    }
+
+    // Editor-only HDR readback. No readback or per-frame allocations in the player.
+    static void Measure(Camera camera, UniversalAdditionalCameraData data, Vector3 eye, Vector3 aim, string mode)
+    {
+        if (!SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf)) return;
+        var old=camera.targetTexture;
+        var active=RenderTexture.active;
+        var hdr=RenderTexture.GetTemporary(1536,710,24,RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear);
+        var buffer=new Texture2D(hdr.width,hdr.height,TextureFormat.RGBAFloat,false,true);
+        try
+        {
+            camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
+            data.renderPostProcessing=false;
+            camera.targetTexture=hdr;
+            RenderPipeline.SubmitRenderRequest(camera,new UniversalRenderPipeline.SingleCameraRequest {destination=hdr});
+            RenderTexture.active=hdr;
+            buffer.ReadPixels(new Rect(0,0,hdr.width,hdr.height),0,0);
+            var colors=buffer.GetPixels();
+            float[] y=new float[colors.Length];
+            for (int i=0;i<colors.Length;i++)
+            {
+                var c=colors[i];
+                y[i]=.2126f*c.r+.7152f*c.g+.0722f*c.b;
+                if (float.IsNaN(y[i]) || float.IsInfinity(y[i])) throw new InvalidDataException("Invalid HDR");
+            }
+            Array.Sort(y);
+            Debug.Log($"Relay HDR {mode} linear p01={y[y.Length/100]:F5} p50={y[y.Length/2]:F5} p99={y[y.Length*99/100]:F5} max={y[y.Length-1]:F5}");
+            if (mode=="off" && y[y.Length-1]>.0005f) throw new InvalidDataException("Unexpected residual radiance");
+        }
+        finally
+        {
+            camera.targetTexture=old;
+            RenderTexture.active=active;
+            RenderTexture.ReleaseTemporary(hdr);
+            Object.DestroyImmediate(buffer);
         }
     }
 }

@@ -4,8 +4,14 @@ Shader "Some Signal/Relay Interior"
     {
         [NoScaleOffset] _BaseMap("Albedo",2D)="white"{}
         [NoScaleOffset] _Surface("Normal XY / AO / Roughness",2D)="white"{}
-        [NoScaleOffset] _Transport("Cycles diffuse UV2",2D)="black"{}
-        [NoScaleOffset] _Direction("Incident direction / contact visibility",2D)="gray"{}
+        [NoScaleOffset] _Transport("Direct irradiance 0..3",2D)="black"{}
+        [NoScaleOffset] _Direction("Bent normal / specular visibility",2D)="gray"{}
+        [NoScaleOffset] _Secondary("Secondary",2D)="black"{}
+        [NoScaleOffset] _Combined("Combined",2D)="black"{}
+        [NoScaleOffset] _Bounce0("Bounce0",2D)="black"{}
+        [NoScaleOffset] _Bounce1("Bounce1",2D)="black"{}
+        [NoScaleOffset] _Bounce2("Bounce2",2D)="black"{}
+        [NoScaleOffset] _SplitSum("SplitSum",2D)="black"{}
         _Tint("Tint",Color)=(1,1,1,1)
         _Rough("Roughness scale", Float)=1
         _Metal("Metalness", Float)=0
@@ -31,11 +37,9 @@ Shader "Some Signal/Relay Interior"
             #pragma target 3.5
             #pragma vertex Vert
             #pragma multi_compile_instancing
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
@@ -50,6 +54,8 @@ Shader "Some Signal/Relay Interior"
             TEXTURE2D(_RelayMirror); SAMPLER(sampler_RelayMirror);
             float4x4 _RelayVP;
             float _RelayValid;
+
+            #include "RelayLight.hlsl"
 
             struct Attributes
             {
@@ -79,53 +85,6 @@ Shader "Some Signal/Relay Interior"
                 o.t = half4(TransformObjectToWorldDir(v.tangent.xyz),v.tangent.w*GetOddNegativeScale());
                 return o;
             }
-            // Compact scattering volumes around the opal diffusers. Integrate
-            // (1 - r^2)^2 along just the visible segment, ending at the opaque
-            // fragment. Each volume fits within one leg of the hall. No ray marching.
-            float RelayKernel(float x, float q)
-            {
-                float xx = x*x;
-                return x * (q*q + xx * (.2*xx - .66666667*q));
-            }
-            float RelayScatter(float3 source, float radius, float3 ray, float distanceToSurface)
-            {
-                float3 offset = source - GetCameraPositionWS();
-                float t = dot(offset,ray);
-                float3 lateral = (offset-t*ray)/radius;
-                float q = saturate(1-dot(lateral,lateral));
-                float limit = sqrt(q);
-                float2 ends = clamp((float2(0,distanceToSurface)-t)/radius,-limit,limit);
-                return RelayKernel(ends.y,q)-RelayKernel(ends.x,q);
-            }
-            half3 RelayAir(float3 world)
-            {
-                float3 ray = world - GetCameraPositionWS();
-                float len = max(.001,length(ray));
-                ray /= len;
-                float pale = RelayScatter(float3(-.725,2.08,2.65),.69,ray,len)
-                            + .81*RelayScatter(float3(3.49,2.08,9.085),.63,ray,len);
-                float warm = .52*RelayScatter(float3(-.725,2.08,6.87),.51,ray,len)
-                            + RelayScatter(float3(0,2.318,8.41),.62,ray,len);
-                return half3(.034,.031,.028)*pale + half3(.029,.024,.017)*warm;
-            }
-            // GGX under the first moment of visible sources. The moment shortens
-            // when a source is occluded or several directions cancel each other.
-            half3 Fixture(half3 moment, half3 n, half3 eye, half rough, half3 f0, half3 energy)
-            {
-                float power = dot(moment,moment);
-                half3 l = moment*rsqrt(max(.0004,power));
-                half3 h = SafeNormalize(l+eye);
-                float nh = saturate(dot(n,h));
-                float a2 = max(.003,rough*rough*rough*rough + .009*saturate(dot(energy,half3(.35,.65,.25))));
-                float denom = nh*nh*(a2-1)+1;
-                float d = a2/(PI*denom*denom);
-                half nl = saturate(dot(n,l));
-                half nv = saturate(dot(n,eye));
-                half k = .5h*rough*rough;
-                half vis = nl/max(.04h,4*lerp(nl,1.h,k)*lerp(nv,1.h,k));
-                half3 f = f0 + (1-f0)*Pow4(1-saturate(dot(h,eye)));
-                return f * min(8.0,d*vis) * min(energy*1.64h,1.5h) * saturate(1.26*power);
-            }
             half4 Frag(Varyings i) : SV_Target
             {
                 half3 baseColor = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv.xy).rgb*_Tint.rgb;
@@ -138,16 +97,9 @@ Shader "Some Signal/Relay Interior"
                 // Attenuate sparkling from subpixel changes in the tangent frame.
                 half3 dx = ddx(n), dy = ddy(n);
                 rough = sqrt(saturate(rough*rough+min(.12h,.18h*(dot(dx,dx)+dot(dy,dy)))));
-                half3 energy = SAMPLE_TEXTURE2D(_Transport,sampler_Transport,i.uv.zw).rgb;
-                half4 field = SAMPLE_TEXTURE2D(_Direction,sampler_Direction,i.uv.zw);
-                half3 moment = field.rgb*2-1;
-                half3 geo = SafeNormalize(i.n);
-                // Reorient only the normal-map residual. Preserve the Cycles result
-                // on flat surfaces and clamp the correction at grazing angles.
-                half correction = dot(moment,n-geo)/(.34h+saturate(dot(moment,geo)));
-                energy = 4*energy*energy*clamp(1+correction,.62h,1.42h);
-                half contact = saturate(field.a);
-                energy *= lerp(.84h,1.h,contact);
+                float4 field = SAMPLE_TEXTURE2D(_Direction,sampler_Direction,i.uv.zw);
+                float3 geo = SafeNormalize(i.n);
+                float3 bent = SafeNormalize(field.rgb*2-1);
                 float3 p = i.world;
                 half stain = SAMPLE_TEXTURE2D(_Residue,sampler_Residue,float2(p.x+p.z,p.y+.36*p.x)*float2(.34,.51)).g;
                 UNITY_BRANCH if (_Wear > 0)
@@ -167,7 +119,8 @@ Shader "Some Signal/Relay Interior"
                     rough += film*(.13h+.44h*stain);
                     baseColor += film*half3(.006,.009,.012);
                 }
-                half3 reflected = GlossyEnvironmentReflection(reflect(-eye,n),i.world,rough,ao,GetNormalizedScreenSpaceUV(i.pos));
+                float3 reflected = RelayIBL(p,reflect(-eye,n),rough);
+                float mirrorWeight = 0;
                 UNITY_BRANCH if (_Floor > 0)
                 {
                     // More polish along the worn route and dust close to the skirting.
@@ -185,26 +138,44 @@ Shader "Some Signal/Relay Interior"
                         uv += float2(dot(n,UNITY_MATRIX_V[0].xyz),-dot(n,UNITY_MATRIX_V[1].xyz))*.027;
                         half mip = clamp(rough*8.4h+.94h,2.h,6.2h);
                         half3 mirror = SAMPLE_TEXTURE2D_LOD(_RelayMirror,sampler_RelayMirror,uv,mip).rgb;
-                        reflected = lerp(reflected,mirror*ao*(1-.09h*edge),border);
+                        reflected = lerp(reflected,mirror*(1-.09h*edge),border);
+                        mirrorWeight = border;
                     }
                 }
-                half3 f0 = lerp(half3(.04,.04,.04),baseColor,_Metal);
-                half grazing = Pow4(1-saturate(dot(n,eye)));
-                half3 spec = reflected*lerp(f0,max(f0,1-rough),grazing)/(1+rough*rough*2);
-                if (_Floor < .5 && _Glow < .01)
-                    spec += Fixture(moment,n,eye,rough,f0,energy)*ao;
-                spec *= lerp(.39h,1.h,contact);
-                half3 diffuse = baseColor*(1-_Metal)*energy*ao;
-                // Grazing light caught by short fibres at the crest of a fold.
-                diffuse *= 1 + _Cloth*(.35h*grazing+.16h*Pow4(1-abs(dot(geo,eye))));
-                if (_Glow>2)
+                float3 f0 = lerp(float3(.04,.04,.04),baseColor,_Metal);
+                float3 albedo=baseColor*(1-_Metal);
+                float4 first = SAMPLE_TEXTURE2D(_Transport,sampler_Transport,i.uv.zw);
+                float2 last = SAMPLE_TEXTURE2D(_Secondary,sampler_Transport,i.uv.zw).rg;
+                first=(exp2(first*10)-1)/32;
+                last=(exp2(last*10)-1)/32;
+                float weights[6]={first.x,first.y,first.z,first.w,last.x,last.y};
+                float3 dd=0, ds=0;
+                [unroll] for (int k=0;k<6;k++)
                 {
-                    // Frosted glass has a luminous central band with cooler, darker rims.
-                    half z = p.y>2.22 ? (p.y-2.307)*10.4 : (p.y>1.7 ? (p.y-2.078)*7.5 : (p.y-1.103)*19);
-                    half band = saturate(1-z*z);
-                    return half4(baseColor*(_Glow*(.115h+.73h*band)*(.4h+.6h*saturate(dot(n,eye)))),1);
+                    float strength=weights[k]*_RelayGain[k].x;
+                    UNITY_BRANCH if (strength>.00005)
+                        RelaySource(k,strength,p,geo,n,eye,rough,f0,albedo,dd,ds);
                 }
-                return half4(diffuse + spec + baseColor*_Glow + RelayAir(p),1);
+                // The reflected image already contains the luminous glass.
+                ds*=1-mirrorWeight;
+                float nv=saturate(dot(n,eye));
+                float2 lut=SAMPLE_TEXTURE2D(_SplitSum,sampler_SplitSum,float2(nv,rough)).rg;
+                float3 brdf=saturate(f0*lut.x+lut.y);
+                // Macro visibility is integrated in the GI solve. Only fine-scale
+                // material AO remains on diffuse. Bent visibility gates the IBL.
+                float3 id=RelayIndirect(i.uv.zw)*albedo*(1-brdf)*ao;
+                float visibility=saturate(field.a+dot(bent-geo,reflect(-eye,n))*.32);
+                float3 env=reflected*brdf*lerp(visibility,1,mirrorWeight);
+                float3 emission=RelayEmission(p,n,eye,baseColor);
+                if (_Glow>2) { dd=0; ds=0; id=0; env=0; }
+                if (_RelayDebug==1) return half4(dd,1);
+                if (_RelayDebug==2) return half4(id,1);
+                if (_RelayDebug==3) return half4(ds,1);
+                if (_RelayDebug==4) return half4(env,1);
+                if (_RelayDebug==5) return half4(visibility.xxx,1);
+                if (_RelayDebug==6) return half4(saturate(4096*length(fwidth(i.uv.zw))*.15).xxx,1);
+                if (_RelayDebug==7) return half4(emission,1);
+                return half4(dd+id+ds+env+emission,1);
             }
             ENDHLSL
         }

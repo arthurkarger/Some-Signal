@@ -47,7 +47,7 @@ public static class CorridorBuilder
     static void FirstImport()
     {
         if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if ((!File.Exists(ScenePath) || !File.Exists(Root + "/Relay_Linen.mat")) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
+        if ((!File.Exists(ScenePath) || !File.Exists(Root + "/RelaySpecular.asset")) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
             Generate();
     }
 
@@ -89,6 +89,9 @@ public static class CorridorBuilder
         pipeline.supportsCameraOpaqueTexture = false;
         pipeline.supportsCameraDepthTexture = false;
         var settings = new SerializedObject(pipeline);
+        var precision = settings.FindProperty("m_HDRColorBufferPrecision");
+        if (precision != null) precision.intValue = 1; // HDRColorBufferPrecision._64Bits
+
         settings.FindProperty("m_ReflectionProbeBlending").boolValue = true;
         settings.FindProperty("m_ReflectionProbeBoxProjection").boolValue = true;
         settings.FindProperty("m_MainLightShadowsSupported").boolValue = false;
@@ -119,17 +122,18 @@ public static class CorridorBuilder
         volume.sharedProfile = profile;
         Effect<Tonemapping>(profile).mode.Override(TonemappingMode.ACES);
         var color = Effect<ColorAdjustments>(profile);
-        color.postExposure.Override(.49f);
-        color.saturation.Override(-13f);
-        color.contrast.Override(-7f);
+        color.postExposure.Override(.31f);
+        color.saturation.Override(-4f);
+        color.contrast.Override(-4f);
         var grain = Effect<FilmGrain>(profile);
         grain.type.Override(FilmGrainLookup.Thin1);
-        grain.intensity.Override(.032f);
+        grain.intensity.Override(0f);
         grain.response.Override(.8f);
         var bloom = Effect<Bloom>(profile);
-        bloom.intensity.Override(.123f);
+        bloom.intensity.Override(.041f);
         bloom.threshold.Override(1.03f);
-        bloom.scatter.Override(.54f);
+        bloom.scatter.Override(.43f);
+        bloom.clamp.Override(6f);
         return volume;
     }
 
@@ -140,7 +144,7 @@ public static class CorridorBuilder
             throw new InvalidDataException(string.Join("\n", ShaderUtil.GetShaderMessages(shader).Select(e => e.message)));
         var map = Load<Texture2D>(Art + "Lighting/Transport.png");
         var field = Load<Texture2D>(Art + "Lighting/Direction.png");
-        if (map.width != 4096 || map.height != 4096 || field.width != 1024 || field.height != 1024)
+        if (map.width != 4096 || map.height != 4096 || field.width != 2048 || field.height != 2048)
             throw new InvalidDataException("Incorrect lightmap resolution");
         var result = new Dictionary<string, Material>();
         foreach (var f in spec.materials)
@@ -154,6 +158,8 @@ public static class CorridorBuilder
             mat.SetTexture("_Surface", f.strength > 0 ? Load<Texture2D>(source + "_Surface.png") : null);
             mat.SetTexture("_Transport", map);
             mat.SetTexture("_Direction", field);
+            foreach (var key in new[] { "Secondary", "Combined", "Bounce0", "Bounce1", "Bounce2", "SplitSum" })
+                mat.SetTexture("_"+key,Load<Texture2D>(Art + "Lighting/"+key+".png"));
             mat.SetColor("_Tint", color);
             mat.SetTexture("_Residue", Load<Texture2D>(Art + "Surfaces/Damask_Base.jpg"));
             mat.SetFloat("_Floor", f.name == "Boards" ? 1 : 0);
@@ -256,6 +262,36 @@ public static class CorridorBuilder
         Box(4.26f,.35f,7.517f,1.32f,.7f,.234f);
     }
 
+    static Texture2DArray EnvironmentBasis()
+    {
+        // All roughness levels are preintegrated. Never generate box-filter mips here.
+        var atlas=GetOrCreate("RelaySpecular.asset",() =>
+            new Texture2DArray(512,256,21,TextureFormat.RGBA32,true,true));
+        atlas.filterMode=FilterMode.Trilinear;
+        atlas.wrapModeU=TextureWrapMode.Repeat;
+        atlas.wrapModeV=TextureWrapMode.Clamp;
+        int probe=0;
+        foreach (var name in new[] { "Entry", "Bend", "Gallery" })
+        {
+            byte[] data=File.ReadAllBytes(Art+"Lighting/"+name+".bytes");
+            int offset=0;
+            for (int mip=0;mip<10;mip++)
+            {
+                int length=4*Math.Max(1,512>>mip)*Math.Max(1,256>>mip);
+                for (int layer=0;layer<7;layer++)
+                {
+                    atlas.SetPixelData<byte>(data,mip,probe*7+layer,offset);
+                    offset+=length;
+                }
+            }
+            if (offset!=data.Length) throw new InvalidDataException("Specular basis "+name);
+            probe++;
+        }
+        atlas.Apply(false,false);
+        EditorUtility.SetDirty(atlas);
+        return atlas;
+    }
+
     static void Player(Volume grade)
     {
         var player = new GameObject("Player");
@@ -277,8 +313,10 @@ public static class CorridorBuilder
         camera.backgroundColor = Color.black;
         camera.useOcclusionCulling = true;
         camera.allowHDR = true;
+        camera.allowMSAA = false;
         var data = camera.GetUniversalAdditionalCameraData();
         data.renderPostProcessing = true;
+        data.dithering = true;
         data.antialiasing = AntialiasingMode.TemporalAntiAliasing;
         data.taaSettings.quality = Mobile ? TemporalAAQuality.High : TemporalAAQuality.VeryHigh;
         data.taaSettings.baseBlendFactor = .84f;
@@ -289,11 +327,15 @@ public static class CorridorBuilder
         optics.boards = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
             .Where(r => r.gameObject.layer == FloorLayer).Cast<Renderer>().ToArray();
         optics.grade = grade;
-        optics.samples = JsonUtility.FromJson<RelayOptics.Field>(Load<TextAsset>(Art+"Lighting/Irradiance.json").text).samples;
-        if (optics.samples.Length != 108 || optics.boards.Length != 5)
-            throw new InvalidDataException("Invalid probe field or floor layer");
+        var circuit = cam.AddComponent<RelayCircuit>();
+        circuit.transport = Load<TextAsset>(Art+"Lighting/Irradiance.json");
+        circuit.reflections = EnvironmentBasis();
+        circuit.Bind();
+        optics.circuit=circuit;
+        if (optics.boards.Length != 5) throw new InvalidDataException("Incorrect floor layer");
         var group = new GameObject("Spatial irradiance").AddComponent<LightProbeGroup>();
-        group.probePositions = optics.samples.Select(p => p.position).ToArray();
+        group.probePositions = circuit.Data.samples.Select(p => p.position).ToArray();
+        Debug.Log($"Relay field {circuit.Data.samples.Length} probes, valid fraction {circuit.Data.samples.Min(p=>p.validity):F4}, {circuit.reflections.depth} GGX layers");
         cam.AddComponent<AudioListener>();
         player.AddComponent<CorridorWalk>().view = cam.transform;
     }

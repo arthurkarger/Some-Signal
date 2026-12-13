@@ -5,3 +5,7 @@ Assets/Art/*.json text eol=lf
 *.exr binary
 *.jpg binary
 *.png binary
+
+Tools/*.cpp text eol=lf
+Assets/Art/Lighting/*.json text eol=lf
+*.bytes binary
