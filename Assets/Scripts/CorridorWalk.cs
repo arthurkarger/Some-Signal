@@ -18,17 +18,30 @@ public sealed class CorridorWalk : MonoBehaviour
     float fpsElapsed;
     string fpsLabel = "-- FPS";
     GUIStyle fpsStyle;
+    const float StepDistance = .95f;
+    AudioSource stepSource;
+    AudioClip[] stepClips;
+    int nextStep;
+    float walked, idleTime;
     void Awake(){body=GetComponent<CharacterController>();}
     void Start(){
         Application.targetFrameRate=60;
+        stepClips = new[] { Resources.Load<AudioClip>("Audio/StepWood1"), Resources.Load<AudioClip>("Audio/StepWood2") };
+        stepSource = gameObject.AddComponent<AudioSource>();
+        stepSource.playOnAwake = false;
+        stepSource.loop = false;
+        stepSource.spatialBlend = 0f;
+        stepSource.volume = .75f;
+        nextStep = Random.Range(0, 2);
+        walked = StepDistance - .25f;
         if(!Application.isMobilePlatform) Lock(true);
         else { Input.multiTouchEnabled=true; ring=MakeCircle(true); knob=MakeCircle(false); }
     }
     void Lock(bool value){Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;}
-    void OnDisable(){if(!Application.isMobilePlatform)Lock(false);ResetTouch();velocity=Vector3.zero;}
+    void OnDisable(){if(!Application.isMobilePlatform)Lock(false);ResetTouch();velocity=Vector3.zero;ResetSteps(true);}
     void OnDestroy(){if(ring)Destroy(ring);if(knob)Destroy(knob);}
-    void OnApplicationFocus(bool focused){ResetFps();if(!focused){ResetTouch();velocity=Vector3.zero;}}
-    void OnApplicationPause(bool paused){ResetFps();if(paused){ResetTouch();velocity=Vector3.zero;}}
+    void OnApplicationFocus(bool focused){ResetFps();if(!focused){ResetTouch();velocity=Vector3.zero;ResetSteps(true);}}
+    void OnApplicationPause(bool paused){ResetFps();if(paused){ResetTouch();velocity=Vector3.zero;ResetSteps(true);}}
     void ResetFps(){fpsFrames=0;fpsElapsed=0f;fpsLabel="-- FPS";}
     void ResetTouch(){moveId=lookId=-1;move=stick=Vector2.zero;}
     float Radius(){return Mathf.Min(Screen.safeArea.height*.15f,Screen.safeArea.width*.09f);}
@@ -62,7 +75,7 @@ public sealed class CorridorWalk : MonoBehaviour
             ReadTouch(out direction,out look);
         }else{
             if(Input.GetKeyDown(KeyCode.Escape))Lock(false);
-            if(Cursor.lockState!=CursorLockMode.Locked){velocity=Vector3.zero;if(Input.GetMouseButtonDown(0))Lock(true);return;}
+            if(Cursor.lockState!=CursorLockMode.Locked){velocity=Vector3.zero;ResetSteps(true);if(Input.GetMouseButtonDown(0))Lock(true);return;}
             look=new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*mouseSensitivity;
             direction=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
         }
@@ -72,7 +85,34 @@ public sealed class CorridorWalk : MonoBehaviour
         Vector3 target=transform.TransformDirection(Vector3.ClampMagnitude(new Vector3(direction.x,0,direction.y),1))*speed;
         velocity=Vector3.MoveTowards(velocity,target,12*Time.deltaTime);
         vertical=body.isGrounded?-1.5f:Mathf.Max(vertical-18*Time.deltaTime,-20);
+        Vector3 before=transform.position;
         body.Move((velocity+Vector3.up*vertical)*Time.deltaTime);
+        Vector3 displacement=transform.position-before;
+        displacement.y=0f;
+        UpdateSteps(displacement.magnitude, direction.sqrMagnitude>.0001f);
+    }
+    void ResetSteps(bool stopAudio){
+        walked=StepDistance-.25f;
+        idleTime=0f;
+        if(stopAudio && stepSource)stepSource.Stop();
+    }
+    void UpdateSteps(float distance,bool moving){
+        if(!stepSource || stepClips==null)return;
+        if(!body.isGrounded || !moving || distance<.05f*Time.deltaTime){
+            idleTime+=Time.deltaTime;
+            if(idleTime>.18f)walked=StepDistance-.25f;
+            return;
+        }
+        idleTime=0f;
+        walked+=distance;
+        if(walked<StepDistance)return;
+        walked%=StepDistance;
+        AudioClip clip=stepClips[nextStep];
+        nextStep=1-nextStep;
+        if(!clip)return;
+        stepSource.pitch=Random.Range(.96f,1.04f);
+        stepSource.panStereo=nextStep==0?-.08f:.08f;
+        stepSource.PlayOneShot(clip,Random.Range(.85f,1f));
     }
     void ReadTouch(out Vector2 direction,out Vector2 look){
         move=stick=look=Vector2.zero;
