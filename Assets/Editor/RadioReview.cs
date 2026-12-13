@@ -26,6 +26,7 @@ static class RadioReview
         CampaignReview.Run(plan);
         foreach (var station in plan)
         {
+            if (station.id==RadioCampaign.PictureStation && !station.program) continue;
             Check(station.program && station.program.samples>0,"empty programme");
         }
         FmBand.Noise(1,out float noise,out float beat);

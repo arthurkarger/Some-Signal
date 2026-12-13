@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 
 // One instance per campaign, independent of the player, receiver pose and Unity RNG.
-public sealed class RadioCampaign
+public sealed partial class RadioCampaign
 {
-    public const int Version=1;
+    public const int Version=2;
     const int First=(int)(FmBand.Low*10), Last=(int)(FmBand.High*10);
     const int Guard=1; // Leave at least 100 kHz of silence between reception skirts.
 
@@ -23,6 +23,7 @@ public sealed class RadioCampaign
         public int version;
         public string seed;
         public Assignment[] stations;
+        public Clue clue;
     }
 
     // Fixed integer operations keep releases, Mono and IL2CPP in agreement.
@@ -30,9 +31,9 @@ public sealed class RadioCampaign
     struct Sequence
     {
         ulong state;
-        public Sequence(Guid seed)
+        public Sequence(Guid seed,ulong salt=0)
         {
-            state=14695981039346656037UL;
+            state=14695981039346656037UL ^ salt;
             foreach (byte b in seed.ToByteArray())
                 state=unchecked((state^b)*1099511628211UL);
         }
@@ -93,7 +94,7 @@ public sealed class RadioCampaign
             rows[i]=new Assignment{id=order[i].id,hundredKHz=edge+radius+cuts[i]};
             edge+=2*radius+Guard;
         }
-        return Restore(stations,new Snapshot{version=Version,seed=seed.ToString("N"),stations=rows});
+        return Restore(stations,new Snapshot{version=Version,seed=seed.ToString("N"),stations=rows,clue=SelectPicture(seed)});
     }
 
     readonly FmBand.Station[] catalog;
@@ -108,19 +109,26 @@ public sealed class RadioCampaign
     public Func<string,bool> ConditionMet { get; set; }
     public event Action<string,bool> LockChanged;
 
-    RadioCampaign(FmBand.Station[] catalog, Assignment[] channels,string seed)
+    RadioCampaign(FmBand.Station[] catalog, Assignment[] channels,string seed,Clue clue)
     {
         this.catalog=catalog;
         this.channels=channels;
         Seed=seed;
+        this.clue=new Clue{picture=clue.picture,step=clue.step,officeOpen=clue.officeOpen,bathOpen=clue.bathOpen};
     }
 
     public static RadioCampaign Restore(FmBand.Station[] stations,Snapshot saved)
     {
         Validate(stations);
-        if (saved==null || saved.version!=Version || !Guid.TryParseExact(saved.seed,"N",out var seed) ||
-            seed==Guid.Empty || saved.stations==null || saved.stations.Length!=stations.Length)
+        if (saved==null || !Guid.TryParseExact(saved.seed,"N",out var seed) ||
+            seed==Guid.Empty || saved.stations==null)
             throw new InvalidDataException("Invalid FM campaign header or catalog");
+        bool legacy=saved.version==1;
+        if (legacy) saved=Upgrade(stations,saved,seed);
+        if (saved.version!=Version || saved.stations.Length!=stations.Length || saved.clue==null ||
+            Array.IndexOf(Candidates,saved.clue.picture)<0 || saved.clue.step<Step.Listening ||
+            saved.clue.step>Step.Unlocked || (saved.clue.bathOpen && saved.clue.step!=Step.Unlocked))
+            throw new InvalidDataException("Invalid campaign progress");
         var ordered=new Assignment[stations.Length];
         for(int i=0;i<stations.Length;i++)
         {
@@ -135,10 +143,10 @@ public sealed class RadioCampaign
                     throw new InvalidDataException("Overlapping FM assignments");
             ordered[i]=new Assignment{id=def.id,hundredKHz=row.hundredKHz,exposureSeconds=row.exposureSeconds};
         }
-        return new RadioCampaign(stations,ordered,saved.seed);
+        return new RadioCampaign(stations,ordered,saved.seed,saved.clue){Dirty=legacy};
     }
 
-    internal Snapshot Data => new Snapshot{version=Version,seed=Seed,stations=channels};
+    internal Snapshot Data => new Snapshot{version=Version,seed=Seed,stations=channels,clue=clue};
     internal void Saved() => Dirty=false;
     public float Center(int i) => channels[i].hundredKHz/10f;
     public double Exposure(int i) => channels[i].exposureSeconds;
@@ -152,7 +160,7 @@ public sealed class RadioCampaign
 
     // dt is active listening time. The analogue strength drives audio directly.
     // Only lock notifications use hysteresis, so small retunes don't chatter.
-    public void Sample(float dial,bool listening,float dt)
+    public bool Sample(float dial,bool listening,float dt)
     {
         Receiving=-1;
         Strength=0;
@@ -173,10 +181,12 @@ public sealed class RadioCampaign
             }
         }
         int next=Strength>=(Receiving==Locked ? .54f : .78f) ? Receiving : -1;
-        if (next==Locked) return;
+        bool released=Listen(dial,dt);
+        if (next==Locked) return released;
         int old=Locked;
         Locked=next;
         if (old>=0) LockChanged?.Invoke(channels[old].id,false);
         if (next>=0) LockChanged?.Invoke(channels[next].id,true);
+        return released;
     }
 }

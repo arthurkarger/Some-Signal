@@ -37,6 +37,7 @@ static class CampaignReview
                 }
             }
         }
+        CheckClue(catalog);
         var impossible=(FmBand.Station[])catalog.Clone();
         impossible[0].halfWidth=12;
         bool refused=false;
@@ -92,5 +93,73 @@ static class CampaignReview
             if(Directory.Exists(dir)) Directory.Delete(dir,true);
         }
         Debug.Log($"FM check OK: {trials} seeds, min gap {smallestGap:F3} MHz, order, gates, lock, exposure, reload, backup, reset");
+    }
+
+    static void CheckClue(FmBand.Station[] catalog)
+    {
+        int index=Array.FindIndex(catalog,s=>s.id==RadioCampaign.PictureStation);
+        Require(index>=0 && catalog[index].kind==FmBand.Kind.Narrative,"picture programme");
+        var v1=Array.FindAll(catalog,s=>s.id!=RadioCampaign.PictureStation);
+        var frames=new System.Collections.Generic.HashSet<string>();
+        for (int n=1;n<=512;n++)
+        {
+            var seed=new Guid(n,1,2,0,0,0,0,0,0,0,1);
+            var old=RadioCampaign.Create(v1,seed);
+            var rows=new RadioCampaign.Assignment[v1.Length];
+            for(int j=0;j<rows.Length;j++)
+                rows[j]=new RadioCampaign.Assignment{id=old.Station(j).id,
+                    hundredKHz=(int)Math.Round(old.Center(j)*10),exposureSeconds=j+.5};
+            var loaded=RadioCampaign.Restore(catalog,new RadioCampaign.Snapshot{version=1,seed=old.Seed,stations=rows});
+            for(int j=0;j<rows.Length;j++)
+            {
+                int k=Array.FindIndex(catalog,s=>s.id==rows[j].id);
+                Require(loaded.Center(k)==old.Center(j) && loaded.Exposure(k)==j+.5,"v1 remapped");
+            }
+            Require(loaded.Picture==RadioCampaign.Create(catalog,seed).Picture && loaded.Dirty,"v1 picture");
+            frames.Add(loaded.Picture);
+        }
+        Require(frames.Count==RadioCampaign.Pictures.Count,"unreachable frames");
+
+        string dir=Path.Combine(Application.temporaryCachePath,"clue-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store=new RadioCampaignStore(dir);
+            var game=store.NewCampaign(catalog);
+            var id=game.Picture;
+            float mhz=game.Center(index);
+            Action<RadioCampaign.Step> Reload=expected=>
+            {
+                store.Save(game);
+                game=store.Open(catalog);
+                Require(game.Progress==expected && game.Picture==id && game.Center(index)==mhz,"checkpoint "+expected);
+            };
+            Require(!game.Detach(id) && !game.Collect() && !game.RecordDoors(false,true),"early use");
+            game.Sample(mhz,true,2.95f);
+            game.Sample(mhz+.09f,true,.5f);
+            game.Sample(mhz,true,2.95f);
+            game.Sample(mhz,false,.1f);
+            game.Sample(mhz,true,2.95f);
+            game.Sample(mhz,true,0);
+            game.Sample(mhz,true,2.95f);
+            Reload(RadioCampaign.Step.Listening);
+            for (int i=0;i<180;i++)
+                Require(game.Sample(mhz-.07f,true,1f/60)==(i==179),"continuous time "+i);
+            Require(!game.Sample(mhz,true,3),"double release");
+            Reload(RadioCampaign.Step.Released);
+            Require(!game.Detach("other") && game.Detach(id) && !game.Detach(id),"frame");
+            Reload(RadioCampaign.Step.Fallen);
+            Require(!game.RecordDoors(true,true) && game.Collect() && !game.Collect(),"collect");
+            Reload(RadioCampaign.Step.Collected);
+            Require(game.RecordDoors(true,true),"unlock");
+            Reload(RadioCampaign.Step.Unlocked);
+            Require(game.OfficeOpen && game.BathOpen,"open states");
+            game.RecordDoors(false,false);
+            Reload(RadioCampaign.Step.Unlocked);
+            Require(!game.OfficeOpen && !game.BathOpen,"closed states");
+            var next=store.NewCampaign(catalog);
+            Require(next.Progress==RadioCampaign.Step.Listening && !next.BathOpen && !next.OfficeOpen,"fresh puzzle");
+            Debug.Log("Puzzle check OK: 512 old saves, five pictures, uninterrupted time, wrong channel, power, pause, reload, key and doors");
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir,true); }
     }
 }

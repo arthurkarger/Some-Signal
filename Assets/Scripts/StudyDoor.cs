@@ -12,6 +12,8 @@ public sealed class StudyDoor : MonoBehaviour
     public AudioLowPassFilter filter;
     public AudioReverbZone reverb;
     public OcclusionPortal portal;
+    public bool locked;
+    public bool OpenTarget => opening;
     float progress;
     bool opening, moving;
     AudioClip woodOpening, woodClosing;
@@ -63,9 +65,19 @@ public sealed class StudyDoor : MonoBehaviour
     public float Aperture => Mathf.SmoothStep(0,1,progress);
     public float Transmission => Mathf.Lerp(.09f,1f,Mathf.Sqrt(Aperture));
 
+    public void Restore(bool open)
+    {
+        if (moving) PauseMotion();
+        moving=woodPaused=false;
+        opening=open && !locked;
+        progress=opening?1:0;
+        transform.rotation=Quaternion.Euler(0,-94f*progress,0);
+        portal.open=opening;
+    }
+
     public bool Interact(Ray ray)
     {
-        if (!Physics.Raycast(ray, out var hit, 2.3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+        if (locked || !Physics.Raycast(ray, out var hit, 2.3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
             || hit.collider.transform != transform) return false;
         opening = !opening;
         if(HasWood && Application.isPlaying){
@@ -81,6 +93,7 @@ public sealed class StudyDoor : MonoBehaviour
     {
         float dt = Time.deltaTime;
         Advance(dt);
+        if (!room) return;
         float side = Mathf.InverseLerp(6.44f,6.91f,player.transform.position.x);
         Interior = Mathf.Lerp(Interior,Mathf.SmoothStep(0,1,side),1-Mathf.Exp(-6*dt));
         float gain = Mathf.Lerp(Transmission,1,Interior);

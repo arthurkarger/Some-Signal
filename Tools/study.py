@@ -26,6 +26,26 @@ def transplant(fn, x,y,angle,ox,oy,label):
             old["Study",label,mat].append(([m@q for q in v],*rest))
     room.pools=old
 
+def reveal(x,y):
+    zone('Reveal',x,y,90)
+    for s in [-1,1]:
+        mill('Trim',s*.47,.07,1.055,.058,.16,2.11,.003)
+        mill('Trim',s*.49,-.026,1.065,.095,.059,2.13,.006)
+        mill('Oak',s*.518,-.057,1.065,.016,.018,2.13)
+    mill('Trim',0,.051,2.125,1.08,.208,.07,.006)
+    mill('Oak',0,.083,.006,.91,.197,.012,.003,'h')
+    # Reverse of the same fielded door, including a solid core and the inside knob.
+    zone('Leaf',x-.122,y,90)
+    mill('Walnut',0,.008,1.054,.881,.028,2.084,.003)
+    for i in (-1,1):
+        for z,h in [(.51,.738),(1.51,.979)]:
+            x=i*.189
+            rail('Oak',x,-.017,z,.325,h,.029,.033,.005)
+            rail('Walnut',x,-.015,z,.256,h-.07,.023,.022,.004)
+            mill('Walnut',x,-.011,z,.212,.024,h-.114,.005)
+    mill('Brass',-.389,-.016,1.014,.065,.015,.197,.005)
+    turn('Brass',-.389,-.023,1.047,[(0,.036),(.009,.036),(.02,.015),(.045,.015),(.06,.033),(.078,.035),(.094,.022),(.097,.008)],28,'front')
+
 def shell():
     room.wall("North",6.75,10.38,0,3.9)
     room.wall("South",10.65,6.34,180,3.9)
@@ -36,24 +56,7 @@ def shell():
         part(mat,[(6.75,6.34,z),(10.65,6.34,z),(10.65,10.38,z),(6.75,10.38,z)],[(0,1,2,3) if not z else (3,2,1,0)])
     transplant(room.window,10.65,8.8,-90,0,9.32,'Sash')
     transplant(room.curtains,10.65,8.8,-90,0,9.32,'Curtains')
-    zone('Reveal',6.75,8.36,90)
-    for s in [-1,1]:
-        mill('Trim',s*.47,.07,1.055,.058,.16,2.11,.003)
-        mill('Trim',s*.49,-.026,1.065,.095,.059,2.13,.006)
-        mill('Oak',s*.518,-.057,1.065,.016,.018,2.13)
-    mill('Trim',0,.051,2.125,1.08,.208,.07,.006)
-    mill('Oak',0,.083,.006,.91,.197,.012,.003,'h')
-    # Reverse of the same fielded door, including a solid core and the inside knob.
-    zone('Leaf',6.628,8.36,90)
-    mill('Walnut',0,.008,1.054,.881,.028,2.084,.003)
-    for i in (-1,1):
-        for z,h in [(.51,.738),(1.51,.979)]:
-            x=i*.189
-            rail('Oak',x,-.017,z,.325,h,.029,.033,.005)
-            rail('Walnut',x,-.015,z,.256,h-.07,.023,.022,.004)
-            mill('Walnut',x,-.011,z,.212,.024,h-.114,.005)
-    mill('Brass',-.389,-.016,1.014,.065,.015,.197,.005)
-    turn('Brass',-.389,-.023,1.047,[(0,.036),(.009,.036),(.02,.015),(.045,.015),(.06,.033),(.078,.035),(.094,.022),(.097,.008)],28,'front')
+    reveal(6.75,8.36)
     room.picture("StudyEtching",7.49,10.38,0,1.51,.71,.87,1)
     room.picture("StudyHill",6.75,7.21,90,1.57,.48,.67,2)
     zone("Rug",8.82,8.56,-4)
@@ -225,22 +228,31 @@ def overhead():
     turn("Bronze",0,0,2.14,[(0,.19),(.015,.192),(.022,.187)],48)
     turn("Brass",0,0,2.038,[(0,.014),(.01,.019),(.023,.053)],24)
 
-bake.palette.update(Indigo=('Linen','455365',0,1,.42,0),Wine=('Patina','792f23',0,.85,.27,0),Copy=('Copy','fffaf0',0,.84,0,0))
-shell()
-desk()
-chair()
-phone()
-library()
-overhead()
+bath='--bath' in sys.argv
+name='Bath' if bath else 'Study'
+folder=art/'Models/Bath' if bath else art/'Models'
+folder.mkdir(exist_ok=True)
+if bath:
+    import bathroom
+    bathroom.key(folder)
+    bathroom.build(transplant,reveal)
+else:
+    bake.palette.update(Indigo=('Linen','455365',0,1,.42,0),Wine=('Patina','792f23',0,.85,.27,0),Copy=('Copy','fffaf0',0,.84,0,0))
+    shell()
+    desk()
+    chair()
+    phone()
+    library()
+    overhead()
 objs=[]
 for (_,tag,mat),parts in room.pools.items():
-    obj=room.join_parts(('Study',tag,mat),parts)
+    obj=room.join_parts((name,tag,mat),parts)
     objs.append(obj)
     mod=obj.modifiers.new("Weighted bevel normals",'WEIGHTED_NORMAL')
     mod.keep_sharp=True
     bpy.context.view_layer.objects.active=obj
     bpy.ops.object.modifier_apply(modifier=mod.name)
-print('Study',len(objs),sum(len(o.data.polygons) for o in objs),'triangles',flush=True)
+print(name,len(objs),sum(len(o.data.polygons) for o in objs),'triangles',flush=True)
 v,f=[],[]
 for o in objs:
     f.extend([[i+len(v) for i in p.vertices] for p in o.data.polygons])
@@ -273,13 +285,14 @@ for o in objs:
     d.uv_layers[0].active_render=True
     idx=end
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.fbx(filepath=str(art/'Models/Study.fbx'),use_selection=True,object_types={'MESH'},apply_scale_options='FBX_SCALE_UNITS',axis_forward='-Z',axis_up='Y',bake_anim=False,use_mesh_modifiers=False,path_mode='STRIP')
+bpy.ops.export_scene.fbx(filepath=str(folder/(name+'.fbx')),use_selection=True,object_types={'MESH'},apply_scale_options='FBX_SCALE_UNITS',axis_forward='-Z',axis_up='Y',bake_anim=False,use_mesh_modifiers=False,path_mode='STRIP')
 info=[dict(name=k,baseMap=b,color=t,metal=m,rough=r,strength=n,emission=e) for k,(b,t,m,r,n,e) in bake.palette.items() if k in mats]
-(art/'Study.json').write_text(json.dumps(dict(materials=info,triangles=len(f)),indent=2))
-for loc,power,color,size,axis in [
+(art/(name+'.json')).write_text(json.dumps(dict(materials=info,triangles=len(f)),indent=2))
+lights=[
     ((10.58,8.8,1.64),17,(.61,.78,1),.94,(-1,0,0)),
     ((8.562,8.387,2.145),13,(.93,.972,1),.159,None),
-    ((9.795,9.192,1.077),4,(1,.893,.748),.207,(0,0,-1))]:
+    ((9.795,9.192,1.077),4,(1,.893,.748),.207,(0,0,-1))]
+for loc,power,color,size,axis in (bathroom.lights if bath else lights):
     bpy.ops.object.light_add(type='AREA' if axis else 'POINT',location=loc)
     light=bpy.context.object
     light.data.energy=power
@@ -290,7 +303,11 @@ for loc,power,color,size,axis in [
     else:light.data.shadow_soft_size=size
 bpy.ops.object.camera_add()
 sc.camera=bpy.context.object
-bpy.ops.wm.save_as_mainfile(filepath=str(tools/'Study.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(tools/(name+'.blend')))
 sc.cycles.samples=8
 sc.camera.data.lens=18
-bake.render(sc,'Study.png',(6.92,8.37,1.61),(9.76,8.58,1.23),1040,570)
+if bath:
+    sc.camera.data.lens=14
+    bake.render(sc,'Bath.png',(1.19,4.67,1.59),(3.58,4.66,1.15),1120,650)
+else:
+    bake.render(sc,'Study.png',(6.92,8.37,1.61),(9.76,8.58,1.23),1040,570)

@@ -1,0 +1,167 @@
+{
+  "materials": [
+    {
+      "name": "Trim",
+      "baseMap": "Lime",
+      "color": "e7e3d8",
+      "metal": 0,
+      "rough": 0.57,
+      "strength": 0.31,
+      "emission": 0
+    },
+    {
+      "name": "Stucco",
+      "baseMap": "Lime",
+      "color": "f5eddc",
+      "metal": 0,
+      "rough": 0.82,
+      "strength": 0.32,
+      "emission": 0
+    },
+    {
+      "name": "Lime",
+      "baseMap": "Lime",
+      "color": "ccd0c8",
+      "metal": 0,
+      "rough": 0.75,
+      "strength": 0.26,
+      "emission": 0
+    },
+    {
+      "name": "Walnut",
+      "baseMap": "Walnut",
+      "color": "efdec9",
+      "metal": 0,
+      "rough": 0.77,
+      "strength": 0.47,
+      "emission": 0
+    },
+    {
+      "name": "Oak",
+      "baseMap": "Walnut",
+      "color": "a28f7e",
+      "metal": 0,
+      "rough": 0.8,
+      "strength": 0.41,
+      "emission": 0
+    },
+    {
+      "name": "Brass",
+      "baseMap": "Alloy",
+      "color": "ffd894",
+      "metal": 0.91,
+      "rough": 0.85,
+      "strength": 0.54,
+      "emission": 0
+    },
+    {
+      "name": "Bronze",
+      "baseMap": "Alloy",
+      "color": "7e6856",
+      "metal": 0.82,
+      "rough": 1.12,
+      "strength": 0.67,
+      "emission": 0
+    },
+    {
+      "name": "Silk",
+      "baseMap": "Lime",
+      "color": "f1fcff",
+      "metal": 0,
+      "rough": 0.38,
+      "strength": 0.15,
+      "emission": 4
+    },
+    {
+      "name": "Jade",
+      "baseMap": "Patina",
+      "color": "537972",
+      "metal": 0.1,
+      "rough": 0.48,
+      "strength": 0.13,
+      "emission": 0
+    },
+    {
+      "name": "Paper",
+      "baseMap": "Lime",
+      "color": "f7dfbb",
+      "metal": 0,
+      "rough": 0.93,
+      "strength": 0.18,
+      "emission": 0
+    },
+    {
+      "name": "Night",
+      "baseMap": "Prints",
+      "color": "8092ac",
+      "metal": 0.17,
+      "rough": 0.14,
+      "strength": 0,
+      "emission": 0.28
+    },
+    {
+      "name": "Linen",
+      "baseMap": "Linen",
+      "color": "e3d9c1",
+      "metal": 0,
+      "rough": 1.05,
+      "strength": 0.36,
+      "emission": 0
+    },
+    {
+      "name": "Bone",
+      "baseMap": "Lime",
+      "color": "d9cdb4",
+      "metal": 0,
+      "rough": 0.52,
+      "strength": 0.22,
+      "emission": 0
+    },
+    {
+      "name": "Ivory",
+      "baseMap": "Lime",
+      "color": "fffbf0",
+      "metal": 0,
+      "rough": 0.25,
+      "strength": 0.068,
+      "emission": 0
+    },
+    {
+      "name": "Celadon",
+      "baseMap": "Lime",
+      "color": "adc2bc",
+      "metal": 0,
+      "rough": 0.33,
+      "strength": 0.15,
+      "emission": 0
+    },
+    {
+      "name": "Nickel",
+      "baseMap": "Alloy",
+      "color": "dfebea",
+      "metal": 0.84,
+      "rough": 0.55,
+      "strength": 0.25,
+      "emission": 0
+    },
+    {
+      "name": "Grout",
+      "baseMap": "Patina",
+      "color": "756e66",
+      "metal": 0,
+      "rough": 1,
+      "strength": 0.21,
+      "emission": 0
+    },
+    {
+      "name": "Silver",
+      "baseMap": "Lime",
+      "color": "dddeda",
+      "metal": 0.98,
+      "rough": 0.13,
+      "strength": 0.02,
+      "emission": 0
+    }
+  ],
+  "triangles": 46384
+}

@@ -7,6 +7,9 @@ Shader "Some Signal/Study"
         [NoScaleOffset] _LightField("Cycles irradiance",2D)="black"{}
         [NoScaleOffset] _Probe("Study HDR",Cube)=""{}
         [NoScaleOffset] _SplitSum("BRDF",2D)="white"{}
+        _RoomMin("Room minimum",Vector)=(6.75,0,6.34,0)
+        _RoomMax("Room maximum",Vector)=(10.65,2.58,10.38,0)
+        _Capture("Probe position",Vector)=(8.31,1.49,8.36,0)
         _Tint("Tint",Color)=(1,1,1,1)
         _Rough("Roughness scale",Float)=1
         _Metal("Metal",Float)=0
@@ -33,6 +36,7 @@ Shader "Some Signal/Study"
 
 
             CBUFFER_START(UnityPerMaterial)
+                float4 _RoomMin, _RoomMax, _Capture;
                 half4 _Tint;
                 half _Rough, _Metal, _Strength, _Glow, _Glass, _Cull;
             CBUFFER_END
@@ -45,9 +49,9 @@ Shader "Some Signal/Study"
             // Intersect the reflection ray with the actual plaster planes.
             float3 Parallax(float3 p, float3 ray)
             {
-                float3 bounds = lerp(float3(6.75,0,6.34), float3(10.65,2.58,10.38), step(0,ray));
+                float3 bounds = lerp(_RoomMin.xyz, _RoomMax.xyz, step(0,ray));
                 float3 distanceToWall = abs(bounds - p) / max(abs(ray), .00001);
-                return p + ray * min(distanceToWall.x,min(distanceToWall.y,distanceToWall.z)) - float3(8.31,1.49,8.36);
+                return p + ray * min(distanceToWall.x,min(distanceToWall.y,distanceToWall.z)) - _Capture.xyz;
             }
             struct Attributes
             {

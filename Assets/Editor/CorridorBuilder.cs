@@ -47,7 +47,7 @@ public static partial class CorridorBuilder
     static void FirstImport()
     {
         if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if ((!File.Exists(ScenePath) || !File.Exists(Root + "/RelaySpecular.asset") || !File.Exists(Root + "/CampaignBand.asset")) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
+        if ((!File.Exists(ScenePath) || !File.Exists(Root + "/RelaySpecular.asset") || !File.Exists(Root + "/CampaignBand.asset") || !File.Exists(Root + "/Bath_Ivory.mat")) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
             Generate();
     }
 
@@ -253,7 +253,19 @@ public static partial class CorridorBuilder
         Box(0,-.1f,3.7f,1.92f,.2f,7.4f);
         Box(2.82f,-.1f,8.36f,7.56f,.2f,1.92f);
         Box(-1.05f,1.3f,4.66f,.18f,2.6f,9.32f);
-        Box(1.05f,1.3f,3.7f,.18f,2.6f,7.4f);
+        // Side jamb, open threshold and floor through to the east window.
+        Box(1.035f,1.3f,2.13f,.15f,2.6f,4.26f);
+        Box(1.035f,1.3f,6.27f,.15f,2.6f,2.26f);
+        Box(1.035f,2.34f,4.7f,.15f,.48f,.88f);
+        Box(2.535f,-.1f,4.7f,3.15f,.2f,2.6f);
+        Box(2.61f,1.29f,3.32f,3,2.58f,.16f);
+        Box(2.61f,1.29f,6.08f,3,2.58f,.16f);
+        Box(4.19f,1.29f,4.7f,.16f,2.58f,2.6f);
+        Box(4.03f,1.61f,4.7f,.16f,1.55f,1.17f);
+        Box(3.06f,.32f,5.54f,1.72f,.64f,.8f);
+        Box(3.63f,1.34f,5.11f,.72f,1.57f,.11f);
+        Box(2.28f,.48f,3.69f,1.06f,.96f,.57f);
+        Box(3.52f,.44f,3.75f,.45f,.88f,.66f);
         Box(3.78f,1.3f,7.31f,5.64f,2.6f,.18f);
         Box(2.82f,1.3f,9.41f,7.56f,2.6f,.18f);
         Box(0,1.3f,-.09f,1.92f,2.6f,.18f);

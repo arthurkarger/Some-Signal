@@ -1,0 +1,107 @@
+using UnityEngine;
+using Step=RadioCampaign.Step;
+
+// Connects the FM campaign to the scene. No search, polling or input loop.
+[DefaultExecutionOrder(20)]
+public sealed class HousePuzzle : MonoBehaviour
+{
+    public HangingPicture[] pictures;
+    public StudyDoor office,bath;
+    public ReceiverSound sound;
+    public RelayCircuit circuit;
+    public BoxCollider key;
+    public Renderer brass;
+    HangingPicture chosen;
+    RadioCampaign game;
+    RelayOptics optics;
+    float lastOffice,lastBath;
+    bool dropping;
+
+    void LateUpdate()
+    {
+        if (!dropping && lastOffice==office.Aperture && lastBath==bath.Aperture) return;
+        lastOffice=office.Aperture;
+        lastBath=bath.Aperture;
+        if (dropping && chosen.body.IsSleeping()) dropping=false;
+        optics.InvalidateReflection();
+    }
+    public const float Reach=1.46f;
+
+    void Start()
+    {
+        optics=circuit.GetComponent<RelayOptics>();
+        sound.CampaignChanged+=Restore;
+        Restore(sound.Campaign);
+    }
+
+    void OnDestroy()
+    {
+        if (sound) sound.CampaignChanged-=Restore;
+    }
+
+    public void Restore(RadioCampaign campaign)
+    {
+        game=campaign;
+        dropping=false;
+        if (optics) optics.InvalidateReflection();
+        foreach (var picture in pictures)
+        {
+            picture.Hang(office.player);
+            if (picture.id==game.Picture) chosen=picture;
+        }
+        var normal=chosen.orientation*Vector3.forward;
+        key.transform.SetPositionAndRotation(chosen.mount-normal*.019f,chosen.orientation);
+        key.gameObject.SetActive(game.Progress==Step.Fallen);
+        if (game.Progress>=Step.Fallen) chosen.Drop(true,circuit,brass);
+        office.Restore(game.OfficeOpen);
+        bath.locked=game.Progress<Step.Collected;
+        bath.Restore(game.BathOpen);
+        Physics.SyncTransforms();
+    }
+
+    public BoxCollider Available
+    {
+        get
+        {
+            if (game==null) return null;
+            switch (game.Progress)
+            {
+                case Step.Released: return chosen.box;
+                case Step.Fallen: return key;
+                case Step.Collected:
+                case Step.Unlocked: return bath.knob;
+                default: return null;
+            }
+        }
+    }
+
+    public bool Use(BoxCollider target,Ray ray)
+    {
+        if (!target || game==null) return false;
+        if (target==office.knob || target==bath.knob)
+        {
+            var door=target==office.knob?office:bath;
+            if (!door.Interact(ray)) return false;
+            game.RecordDoors(office.OpenTarget,bath.OpenTarget);
+        }
+        else
+        {
+            if (target!=Available || !Physics.Raycast(ray,out var hit,Reach,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide) || hit.collider!=target) return false;
+            if (target==chosen.box && game.Detach(chosen.id))
+            {
+                chosen.Drop(false,circuit,brass);
+                dropping=true;
+                key.gameObject.SetActive(true);
+            }
+            else if (target==key && game.Collect())
+            {
+                key.gameObject.SetActive(false);
+                bath.locked=false;
+            }
+            else return false;
+        }
+        sound.Checkpoint();
+        return true;
+    }
+}

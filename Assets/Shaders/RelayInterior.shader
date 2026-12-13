@@ -12,6 +12,7 @@ Shader "Some Signal/Relay Interior"
         [NoScaleOffset] _Bounce1("Bounce1",2D)="black"{}
         [NoScaleOffset] _Bounce2("Bounce2",2D)="black"{}
         [NoScaleOffset] _SplitSum("SplitSum",2D)="black"{}
+        [HideInInspector] _Loose("Local irradiance",Vector)=(0,0,0,0)
         _Tint("Tint",Color)=(1,1,1,1)
         _Rough("Roughness scale", Float)=1
         _Metal("Metalness", Float)=0
@@ -42,7 +43,7 @@ Shader "Some Signal/Relay Interior"
 
 
             CBUFFER_START(UnityPerMaterial)
-                half4 _Tint;
+                half4 _Tint, _Loose;
                 half _Rough, _Metal, _Strength, _Glow, _Wear, _Cull, _Floor, _Glass, _Cloth;
             CBUFFER_END
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -120,6 +121,16 @@ Shader "Some Signal/Relay Interior"
                     baseColor += film*half3(.006,.009,.012);
                 }
                 float3 reflected = RelayIBL(p,reflect(-eye,n),rough);
+                // No UV2 is valid on a newly exposed or detached surface.
+                // Keep the corridor environment and roughness-dependent Fresnel.
+                UNITY_BRANCH if (_Loose.w > .5)
+                {
+                    half2 split=SAMPLE_TEXTURE2D(_SplitSum,sampler_SplitSum,half2(saturate(dot(n,eye)),rough)).rg;
+                    half3 reflectance=lerp(half3(.04,.04,.04),baseColor,_Metal);
+                    half3 spec=saturate(reflectance*split.x+split.y);
+                    half3 irradiance=_Loose.rgb*baseColor*(1-_Metal);
+                    return half4(RelayCameraResponse(ao*(irradiance*(1-spec)+reflected*spec)),1);
+                }
                 float mirrorWeight = 0;
                 UNITY_BRANCH if (_Floor > 0)
                 {
@@ -192,7 +203,7 @@ Shader "Some Signal/Relay Interior"
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                half4 _Tint;
+                half4 _Tint, _Loose;
                 half _Rough, _Metal, _Strength, _Glow, _Wear, _Cull, _Floor, _Glass, _Cloth;
             CBUFFER_END
             struct DepthInput

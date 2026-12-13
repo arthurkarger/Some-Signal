@@ -28,3 +28,9 @@ t=np.arange(16*sr)/sr
 a=noise(t,74,394)*(.65+.12*np.sin(t*np.pi*.5))+.12*noise(t,459,2700)+.14*np.sin(2*np.pi*t*120)+.075*np.sin(2*np.pi*t*180)
 a[:sr]=a[:sr]*np.linspace(0,1,sr)+a[-sr:]*np.linspace(1,0,sr)
 save('StudyRoom',a[:-sr])
+
+# Resonances of the wooden frame on the boards. Each contact is triggered by
+# physics. This asset is never connected to the receiver or puzzle milestone.
+t=np.arange(int(.58*sr))/sr
+save('FrameImpact',impact(t,0,117,16)+.52*impact(t,.004,261,24)
+     +.17*impact(t,.009,713,50)+.22*noise(t,105,1400)*np.exp(-t*26))

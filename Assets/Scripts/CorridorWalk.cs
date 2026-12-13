@@ -6,7 +6,8 @@ public sealed class CorridorWalk : MonoBehaviour
     public Transform view;
     public StudyDoor study;
     public AnalogRadio receiver;
-    bool pressedReceiver;
+    public HousePuzzle puzzle;
+    BoxCollider pressedTarget;
     int interactionId=-1;
     Vector2 interactionStart;
     float interactionTime;
@@ -197,8 +198,8 @@ public sealed class CorridorWalk : MonoBehaviour
                 UpdateAmbience();
                 return;
             }
-            if (Input.GetKeyDown(KeyCode.E) && TryPrompt(out _,out var ray,out var isReceiver))
-                Interact(isReceiver,ray);
+            if (Input.GetKeyDown(KeyCode.E) && TryPrompt(out _,out var ray,out var targetBox))
+                Interact(targetBox,ray);
             look=new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*mouseSensitivity;
             direction=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
         }
@@ -302,10 +303,10 @@ public sealed class CorridorWalk : MonoBehaviour
                 if(interactionTap && t.phase==TouchPhase.Ended &&
                    Time.unscaledTime-interactionTime < .5f &&
                    (t.position-interactionStart).magnitude < safe.height*.035f &&
-                   TryPrompt(out var currentPrompt,out var ray,out var isReceiver) &&
-                   pressedReceiver==isReceiver &&
+                   TryPrompt(out var currentPrompt,out var ray,out var targetBox) &&
+                   pressedTarget==targetBox &&
                    TouchHit(currentPrompt,t.position))
-                    Interact(isReceiver,ray);
+                    Interact(targetBox,ray);
                 interactionId=-1;
                 interactionTap=false;
             }
@@ -316,8 +317,8 @@ public sealed class CorridorWalk : MonoBehaviour
             if(t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled)continue;
             if(t.phase==TouchPhase.Began){
                 // Reserve a finger on a visible interaction before assigning camera or movement.
-                if(interactionId<0 && TryPrompt(out var prompt,out _,out var radio) && TouchHit(prompt,t.position)){
-                    pressedReceiver=radio;
+                if(interactionId<0 && TryPrompt(out var prompt,out _,out var selected) && TouchHit(prompt,t.position)){
+                    pressedTarget=selected;
                     interactionId=t.fingerId;
                     interactionStart=t.position;
                     interactionTime=Time.unscaledTime;
@@ -362,9 +363,14 @@ public sealed class CorridorWalk : MonoBehaviour
         if(!hasLook)lookId=-1;
         if(!hasInteraction){interactionId=-1;interactionTap=false;}
     }
-    void Interact(bool isReceiver,Ray ray)
+    void Interact(BoxCollider targetBox,Ray ray)
     {
-        if (!isReceiver) { study.Interact(ray); return; }
+        if (!receiver || targetBox!=receiver.receiver)
+        {
+            if (puzzle) puzzle.Use(targetBox,ray);
+            else if (study && targetBox==study.knob) study.Interact(ray);
+            return;
+        }
         if (!receiver.Begin(lens)) return;
         motion.Reset();
         vertical=0;
@@ -372,11 +378,11 @@ public sealed class CorridorWalk : MonoBehaviour
         if (!Application.isMobilePlatform) Lock(false);
     }
 
-    bool TryPrompt(out Rect rect,out Ray ray,out bool isReceiver)
+    bool TryPrompt(out Rect rect,out Ray ray,out BoxCollider targetBox)
     {
         rect=default;
         ray=default;
-        isReceiver=false;
+        targetBox=null;
         if(suspended || !lens || !Application.isFocused || (receiver && receiver.Inspecting) ||
            (!Application.isMobilePlatform && Cursor.lockState!=CursorLockMode.Locked))return false;
         if (receiver && receiver.InReach(lens,out var pixel))
@@ -385,35 +391,59 @@ public sealed class CorridorWalk : MonoBehaviour
             if (Screen.safeArea.Contains((Vector2)pixel))
             {
                 rect=new Rect(pixel.x-w*.5f,Screen.height-pixel.y-w*.5f,w,w);
-                isReceiver=true;
+                targetBox=receiver.receiver;
                 return true;
             }
         }
-        if (!study || !study.knob) return false;
-        var knob=study.knob;
-        Vector3 localEye=knob.transform.InverseTransformPoint(lens.transform.position);
-        Vector3 local=knob.center;
-        local.x+=Mathf.Sign(localEye.x-knob.center.x)*Mathf.Max(0f,knob.size.x*.5f-.008f);
-        Vector3 anchor=knob.transform.TransformPoint(local);
-        Vector3 delta=anchor-lens.transform.position;
-        if(delta.sqrMagnitude>2.3f*2.3f || delta.sqrMagnitude<.0001f)return false;
-        Vector3 screen=lens.WorldToScreenPoint(anchor);
-        Rect safe=Screen.safeArea;
-        float size=Mathf.Clamp(safe.height*(Application.isMobilePlatform ? .040f : .032f),22f,56f);
+        var next=puzzle?puzzle.Available:null;
+        if (next && Project(lens,next,next==puzzle.bath.knob,next==puzzle.key,
+            Screen.safeArea,Screen.height,Application.isMobilePlatform,out rect,out ray))
+        {
+            targetBox=next;
+            return true;
+        }
+        targetBox=study?study.knob:null;
+        return targetBox && Project(lens,targetBox,true,false,Screen.safeArea,Screen.height,
+            Application.isMobilePlatform,out rect,out ray);
+    }
+
+    public static bool Project(Camera camera,BoxCollider targetBox,bool door,bool isKey,
+        Rect safe,int height,bool mobile,out Rect rect,out Ray ray)
+    {
+        rect=default;
+        ray=default;
+        Vector3 eye=camera.transform.position;
+        Vector3 local=targetBox.center;
+        if (door)
+        {
+            float side=targetBox.transform.InverseTransformPoint(eye).x-local.x;
+            local.x+=Mathf.Sign(side)*Mathf.Max(0f,targetBox.size.x*.5f-.008f);
+        }
+        Vector3 anchor=targetBox.transform.TransformPoint(local);
+        Vector3 delta=anchor-eye;
+        float reach=door?2.3f:HousePuzzle.Reach;
+        if (delta.sqrMagnitude>reach*reach || delta.sqrMagnitude<.0001f) return false;
+        Vector3 screen=camera.WorldToScreenPoint(anchor);
+        float size=Mathf.Clamp(safe.height*(mobile?.040f:.032f),22f,56f);
+        // Keep the brass visible below the contextual icon.
+        if (isKey) screen.y+=size*1.1f;
         Rect screenRect=new Rect(screen.x-size*.5f,screen.y-size*.5f,size,size);
-        if(screen.z<=lens.nearClipPlane || !safe.Contains(screenRect.min) || !safe.Contains(screenRect.max))return false;
-        ray=new Ray(lens.transform.position,delta);
-        // Do not show or activate through furniture, walls or the wrong side of the door.
-        if(!Physics.Raycast(ray,out var hit,2.3f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) ||
-           hit.collider!=knob)return false;
-        rect=new Rect(screen.x-size*.5f,Screen.height-screen.y-size*.5f,size,size);
+        if (screen.z<=camera.nearClipPlane || !safe.Contains(screenRect.min) || !safe.Contains(screenRect.max)) return false;
+        ray=new Ray(eye,delta);
+        var triggers=isKey?QueryTriggerInteraction.Collide:QueryTriggerInteraction.Ignore;
+        if (!Physics.Raycast(ray,out var hit,reach,Physics.DefaultRaycastLayers,triggers) || hit.collider!=targetBox)
+            return false;
+        rect=new Rect(screen.x-size*.5f,height-screen.y-size*.5f,size,size);
         return true;
     }
 
-    static bool TouchHit(Rect prompt,Vector2 screenPoint)
+    static bool TouchHit(Rect prompt,Vector2 screenPoint) =>
+        TouchHit(prompt,screenPoint,Screen.height,Screen.safeArea.height);
+
+    public static bool TouchHit(Rect prompt,Vector2 screenPoint,int height,float safeHeight)
     {
-        float target=Mathf.Max(prompt.width,Screen.safeArea.height*.080f);
-        Vector2 guiPoint=new Vector2(screenPoint.x,Screen.height-screenPoint.y);
+        float target=Mathf.Max(prompt.width,safeHeight*.080f);
+        Vector2 guiPoint=new Vector2(screenPoint.x,height-screenPoint.y);
         return (guiPoint-prompt.center).sqrMagnitude<=target*target*.25f;
     }
 

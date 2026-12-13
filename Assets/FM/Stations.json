@@ -3,6 +3,7 @@
         { "id":"lago",  "kind":"Common",    "halfWidth":0.57, "tolerance":0.05, "gain":0.71, "clip":"Lago" },
         { "id":"costa", "kind":"Narrative", "halfWidth":0.45, "tolerance":0.05, "gain":0.66, "clip":"Costa" },
         { "id":"vale",  "kind":"Secret",    "halfWidth":0.62, "tolerance":0.05, "gain":0.68, "clip":"Vale" },
-        { "id":"serra", "kind":"Cursed",    "halfWidth":0.51, "tolerance":0.05, "gain":0.70, "clip":"Serra" }
+        { "id":"serra", "kind":"Cursed",    "halfWidth":0.51, "tolerance":0.05, "gain":0.70, "clip":"Serra" },
+        { "id":"canvas","kind":"Narrative", "halfWidth":0.52, "tolerance":0.08, "gain":0.69, "clip":"CanvasSong" }
     ]
 }

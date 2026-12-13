@@ -32,7 +32,8 @@ public static partial class CorridorBuilder
                 throw new InvalidDataException("Invalid FM programme "+c.id);
             return new FmBand.Station {id=c.id,kind=kind,condition=c.condition,
                 tolerance=c.tolerance,halfWidth=c.halfWidth,gain=c.gain,
-                program=Load<AudioClip>(FM+c.clip+".ogg")};
+                program=c.id==RadioCampaign.PictureStation ? Resources.Load<AudioClip>("Audio/"+c.clip)
+                    : Load<AudioClip>(FM+c.clip+".ogg")};
         }).ToArray();
 
         RadioCampaign.Validate(band.stations);

@@ -65,7 +65,9 @@ public sealed class ReceiverSound : MonoBehaviour
     Voice[] programs;
     Voice staticVoice, beat;
     float lastDb=float.NaN;
-    bool running;
+    bool running,wasActive;
+    AudioSource progressSound;
+    public event System.Action<RadioCampaign> CampaignChanged;
     public const string GainParameter="ReceiverGain";
 
     public RadioCampaign Campaign { get; private set; }
@@ -80,7 +82,7 @@ public sealed class ReceiverSound : MonoBehaviour
         try
         {
             Campaign=store.Open(band.stations);
-            if (store.Recovered) Checkpoint();
+            if (store.Recovered || Campaign.Dirty) Checkpoint();
         }
         catch (System.Exception e)
         {
@@ -91,7 +93,26 @@ public sealed class ReceiverSound : MonoBehaviour
             Campaign=RadioCampaign.Create(band.stations,System.Guid.NewGuid());
         }
         programs=new Voice[band.stations.Length];
-        for (int i=0;i<programs.Length;i++) programs[i]=new Voice(this,band.stations[i].program);
+        var cue=Resources.Load<AudioClip>("Audio/CanvasProgress");
+        if (cue)
+        {
+            progressSound=gameObject.AddComponent<AudioSource>();
+            progressSound.clip=cue;
+            progressSound.playOnAwake=false;
+            progressSound.volume=.32f;
+            progressSound.spatialBlend=1;
+            progressSound.dopplerLevel=0;
+            progressSound.minDistance=.85f;
+            progressSound.maxDistance=12;
+        }
+        for (int i=0;i<programs.Length;i++)
+        {
+            var station=band.stations[i];
+            var clip=station.program;
+            if (station.id==RadioCampaign.PictureStation && !clip)
+                clip=Resources.Load<AudioClip>("Audio/CanvasSong");
+            if (clip) programs[i]=new Voice(this,clip);
+        }
         staticVoice=new Voice(this,hiss);
         beat=new Voice(this,flutter);
     }
@@ -104,10 +125,11 @@ public sealed class ReceiverSound : MonoBehaviour
         var next=store.NewCampaign(band.stations);
         Campaign.Sample(radio.Frequency,false,0);
         Campaign=next;
+        CampaignChanged?.Invoke(next);
         pendingSeconds=0;
     }
 
-    void Checkpoint()
+    public void Checkpoint()
     {
         pendingSeconds=0;
         if (store==null || Campaign==null || (!Campaign.Dirty && !store.Recovered)) return;
@@ -118,17 +140,23 @@ public sealed class ReceiverSound : MonoBehaviour
     void OnApplicationPause(bool value)
     {
         paused=value;
-        if(value) Checkpoint();
+        if(value) Interrupt();
     }
-    void OnApplicationFocus(bool focused) { if (!focused) Checkpoint(); }
+    void OnApplicationFocus(bool focused) { if (!focused) Interrupt(); }
     void OnApplicationQuit() => Checkpoint();
+
+    void Interrupt()
+    {
+        Campaign?.Sample(0,false,0);
+        Checkpoint();
+    }
 
     void OnDisable()
     {
         if (Campaign!=null) Campaign.Sample(0,false,0);
         Checkpoint();
         if (programs==null) return;
-        foreach (var program in programs) program.Stop();
+        foreach (var program in programs) program?.Stop();
         staticVoice.Stop();
         beat.Stop();
         running=false;
@@ -143,9 +171,16 @@ public sealed class ReceiverSound : MonoBehaviour
     void LateUpdate()
     {
         bool active=radio.Powered && radio.Volume>0;
-        if (!active && !running) return;
+        if (!active && !running && !wasActive) return;
+        bool turnedOff=wasActive && !active;
+        wasActive=active;
         float dt=paused || !Application.isFocused || AudioListener.pause ? 0 : Time.deltaTime;
-        Campaign.Sample(radio.Frequency,active,dt);
+        if (Campaign.Sample(radio.Frequency,active,dt))
+        {
+            Checkpoint();
+            if (progressSound) progressSound.Play();
+        }
+        if (turnedOff) Checkpoint();
         if (active && Campaign.Dirty)
         {
             pendingSeconds+=dt;
@@ -169,6 +204,7 @@ public sealed class ReceiverSound : MonoBehaviour
         running=false;
         for (int i=0;i<programs.Length;i++)
         {
+            if (programs[i]==null) continue;
             var station=band.stations[i];
             float signal=Campaign.Receiving==i ? best : 0;
             programs[i].Mix(amplitude*station.gain*Mathf.Sqrt(signal),
@@ -179,6 +215,5 @@ public sealed class ReceiverSound : MonoBehaviour
         staticVoice.Mix(amplitude*white,Mathf.Lerp(520,6100,pass),fade);
         beat.Mix(amplitude*interference,Mathf.Lerp(450,3100,pass),fade);
         running|=staticVoice.Audible || beat.Audible;
-        if (!running) Checkpoint();
     }
 }

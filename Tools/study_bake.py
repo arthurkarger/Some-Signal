@@ -8,7 +8,9 @@ sc=bpy.context.scene
 sc.camera.data.type='PANO'
 sc.camera.data.panorama_type='EQUIRECTANGULAR'
 sc.cycles.samples=24
-bake.render(sc,'Study.exr',(8.31,8.36,1.49),(9.31,8.36,1.49),768,384,True)
+name='Bath' if '--bath' in sys.argv else 'Study'
+x,y,z=(2.55,4.67,1.47) if name=='Bath' else (8.31,8.36,1.49)
+bake.render(sc,name+'.exr',(x,y,z),(x+1,y,z),768,384,True)
 sc.cycles.samples=48
 sc.cycles.use_adaptive_sampling=False
 n=2048
@@ -44,4 +46,4 @@ a=np.empty(n*n*4,'f')
 target.pixels.foreach_get(a)
 a=a.reshape(n,n,4)[::-1,:,:3]
 print("Bake",np.percentile(a,[25,50,80,99,100]))
-np.save(str(tools/'StudyLight.npy'),a)
+np.save(str(tools/(name+'Light.npy')),a)

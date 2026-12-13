@@ -67,7 +67,25 @@ static class RelayReview
             }
             Still("Entry",new Vector3(0,1.64f,1),new Vector3(0,1.64f,6));
             Still("StudyClosed",new Vector3(5.13f,1.64f,8.36f),new Vector3(6.6f,1.21f,8.36f));
-            var door = Object.FindFirstObjectByType<StudyDoor>();
+            var door=Object.FindFirstObjectByType<CorridorWalk>().study;
+            Still("Bath",new Vector3(1.23f,1.58f,4.68f),new Vector3(3.43f,1.13f,4.7f));
+            Still("Rolltop",new Vector3(1.64f,1.57f,4.11f),new Vector3(3.01f,1.16f,5.6f));
+            Still("Vanity",new Vector3(3.04f,1.61f,4.85f),new Vector3(2.28f,1.29f,3.48f));
+            var house=Object.FindFirstObjectByType<HousePuzzle>();
+            var band=house.sound.band.stations;
+            var preview=RadioCampaign.Create(band,new Guid(1234,1,2,0,0,0,0,0,0,0,1));
+            int clue=Array.FindIndex(band,s=>s.id==RadioCampaign.PictureStation);
+            preview.Sample(preview.Center(clue),true,3);
+            preview.Detach(preview.Picture);
+            house.Restore(preview);
+            var anchor=house.key.transform;
+            Still("Key",anchor.position+anchor.forward*.54f+Vector3.up*.05f,anchor.position);
+            Still("Frame",anchor.position+anchor.forward*1.21f+Vector3.up*.05f,anchor.position-Vector3.up*.74f);
+            preview.Collect();
+            preview.RecordDoors(false,true);
+            house.Restore(preview);
+            Still("BathOpen",new Vector3(-.36f,1.62f,4.7f),new Vector3(2.81f,1.29f,4.7f));
+            house.Restore(RadioCampaign.Create(band,Guid.NewGuid()));
             StudyReview.Check(door);
             Still("StudyOpen",new Vector3(5.13f,1.64f,8.36f),new Vector3(6.6f,1.21f,8.36f));
             Still("Study",new Vector3(6.92f,1.61f,8.37f),new Vector3(9.76f,1.23f,8.58f));

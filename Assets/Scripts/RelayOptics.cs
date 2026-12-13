@@ -35,6 +35,9 @@ public sealed class RelayOptics : MonoBehaviour
         Shader.SetGlobalFloat(Enabled,0);
     }
 
+    // A hinge or falling picture can move while the observer stands still.
+    public void InvalidateReflection() => valid=false;
+
     void LateUpdate()
     {
         if (adjustments && circuit && circuit.Data!=null)
