@@ -44,9 +44,38 @@ print(
 )
 if "--preview" not in sys.argv:
     sys.exit(0)
-tex = bpy.data.images.load(str(lighting / "Transport.png"))
+# Decode all six irradiance bases in scene-linear space. This Blender
+# inspection omits the player camera response and approximates specular IBL.
+import numpy as np
+
+
+def map_data(name):
+    image = bpy.data.images.load(str(lighting / (name + ".png")))
+    image.colorspace_settings.name = "Non-Color"
+    image.alpha_mode = "CHANNEL_PACKED"
+    buf = np.empty(image.size[0] * image.size[1] * 4, np.float32)
+    image.pixels.foreach_get(buf)
+    out = buf.reshape(image.size[1], image.size[0], 4)
+    bpy.data.images.remove(image)
+    return out
+
+
+sources = json.loads((lighting / "Irradiance.json").read_text())["sources"]
+rgb = np.array([[s["color"][k] for k in "xyz"] for s in sources], dtype=np.float32)
+field = map_data("Transport")
+extra = map_data("Secondary")
+gi = map_data("Combined")[:, :, :3]
+for start in range(0, 4096, 128):
+    portion = field[start : start + 128]
+    rows = slice(start // 2, start // 2 + 64)
+    sky = (np.exp2(extra[rows, :, :2] * 10) - 1) @ rgb[4:] / 32 + 2 * gi[rows] ** 2
+    lit = (np.exp2(portion * 10) - 1) @ rgb[:4] / 32 + sky.repeat(2, axis=0).repeat(2, axis=1)
+    portion[:, :, :3] = np.sqrt(lit / 4)
+    portion[:, :, 3] = 1
+tex = bpy.data.images.new("Preview irradiance", width=4096, height=4096, alpha=False, float_buffer=True)
 tex.colorspace_settings.name = "Non-Color"
-# Preview approximate roughness mips. The player uses URP box-projected cubemaps.
+tex.pixels.foreach_set(field.ravel())
+del field, extra, gi
 shared = {}
 
 
@@ -86,7 +115,7 @@ for k, (_, _, metal, rough, norm, em) in palette.items():
     c.operation = "MULTIPLY_ADD"
     link(lm, c.inputs[0])
     c.inputs[1].default_value = (4 * (1 - metal),) * 3
-    c.inputs[2].default_value = (em + 0.009, em + 0.011, em + 0.013)
+    c.inputs[2].default_value = (em, em, em)
     albedo = p.inputs["Base Color"].links[0].from_socket
     emission = nodes.new("ShaderNodeEmission")
     link(mul(albedo, c.outputs[0]), emission.inputs[0])
@@ -116,7 +145,7 @@ sc.camera = bpy.context.object
 sc.camera.data.lens = 17.5
 for i, (name, origin, target) in enumerate(
     [
-        ("Entry", (0, 1, 1.64), (0, 6, 1.46)),
+        ("Entry", (0, 1, 1.64), (0, 6, 1.64)),
         ("Console", (0.26, 5.44, 1.43), (-0.94, 6, 1.24)),
         ("Gallery", (-0.26, 8.4, 1.64), (5.48, 8.35, 1.43)),
         ("Door", (-0.51, 4.21, 1.48), (0.96, 4.7, 1.19)),

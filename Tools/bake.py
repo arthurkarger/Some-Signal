@@ -1,4 +1,4 @@
-"""Cycles reference, probe captures and offline diffuse transport atlas."""
+"""Optional Blender scene authoring. relight.py bakes from the shipping FBX files."""
 
 import bpy, json, hashlib, math, sys
 import numpy as np
@@ -145,28 +145,25 @@ def setup():
         o.data.materials.append(mats[k])
         if k in ("Opal", "Silk"):
             o.visible_shadow = False
-    # Broad sources inside the diffusers. Temperature is relative to the camera white
-    # point, with an out-of-frame cool return through the night window.
-    for x, y, z, w, r, rgb in [
-        (-0.65, 5.448, 1.091, 1.52, 0.051, (1, 0.684, 0.365)),
-        (-0.725, 2.65, 2.08, 22, 0.106, (1, 0.935, 0.844)),
-        (-0.725, 6.87, 2.08, 7, 0.105, (1, 0.817, 0.645)),
-        (3.49, 9.085, 2.08, 20, 0.106, (1, 0.892, 0.755)),
-        (0, 8.41, 2.318, 31, 0.137, (1, 0.917, 0.808)),
-    ]:
-        bpy.ops.object.light_add(type="POINT", location=(x, y, z))
-        l = bpy.context.object.data
-        l.color = rgb
-        l.energy = w
-        l.shadow_soft_size = r
-    bpy.ops.object.light_add(type="AREA", location=(0, 9.268, 1.625))
-    window = bpy.context.object
-    window.rotation_euler = (-pi / 2, 0, 0)
-    window.data.shape = "RECTANGLE"
-    window.data.size = 0.83
-    window.data.size_y = 1.24
-    window.data.energy = 5.2
-    window.data.color = (0.37, 0.6, 1)
+    # These preview lamps use the same luminous flux and chromatic adaptation
+    # as the offline solver. Only FBX geometry is passed to the radiometry bake.
+    from emitters import fixtures, color
+
+    for name, flux, kelvin, position, radius, height in fixtures:
+        window = name == "Night"
+        bpy.ops.object.light_add(type="AREA" if window else "POINT", location=position)
+        obj = bpy.context.object
+        obj.name = name
+        light = obj.data
+        light.energy = flux / 40
+        light.color = tuple(color(kelvin))
+        if window:
+            obj.rotation_euler = (-pi / 2, 0, 0)
+            light.shape = "RECTANGLE"
+            light.size = 2 * radius
+            light.size_y = 2 * height
+        else:
+            light.shadow_soft_size = radius
     bpy.ops.object.camera_add()
     sc.camera = bpy.context.object
     sc.camera.data.lens = 18.8
@@ -232,80 +229,12 @@ def export(sc):
     bpy.ops.object.select_all(action="DESELECT")
 
 
-def transport(sc):
-    # Use a single bake target so padding cannot overwrite adjacent objects.
-    sc.cycles.samples = 52
-    sc.cycles.sample_clamp_indirect = 4
-    sc.cycles.use_adaptive_sampling = False
-    objs = [o for o in sc.objects if o.type == "MESH" and not o.name.endswith(("_Opal", "_Silk"))]
-    for o in objs:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]
-    bpy.ops.object.join()
-    o = bpy.context.object
-    image = bpy.data.images.new("Transport", width=4096, height=4096, alpha=False, float_buffer=True)
-    image.colorspace_settings.name = "Non-Color"
-    for mat in o.data.materials:
-        nodes = mat.node_tree.nodes
-        # Leave micro-normals for the runtime response, bake macro geometry only.
-        inp = nodes["Principled BSDF"].inputs["Normal"]
-        for link in list(inp.links):
-            mat.node_tree.links.remove(link)
-        node = nodes.new("ShaderNodeTexImage")
-        node.image = image
-        nodes.active = node
-    o.data.uv_layers.active_index = 1
-    o.data.uv_layers[0].active_render = True
-    sc.render.bake.margin_type = "EXTEND"
-    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=6, uv_layer="Lightmap")
-    buf = np.empty(4096 * 4096 * 4, np.float32)
-    image.pixels.foreach_get(buf)
-    rgb = buf.reshape(-1, 4)[:, :3]
-    print("Irradiance percentiles", np.percentile(rgb, [1, 25, 50, 90, 99, 100]), flush=True)
-    assert np.isfinite(rgb).all() and np.mean(rgb) > 0.005
-    # RGB square-root encoding preserves the dark part of the range in an ASTC texture.
-    rgb[:] = np.sqrt(np.clip(rgb / 4, 0, 1))
-    image.pixels.foreach_set(buf)
-    sc.render.image_settings.file_format = "PNG"
-    sc.render.image_settings.color_depth = "8"
-    sc.render.image_settings.color_mode = "RGB"
-    sc.view_settings.view_transform = "Raw"
-    image.save_render(str(lighting / "Transport.png"), scene=sc)
-
-
 def finish():
     if not (src / "Grille_Surface.png").exists() or "--grille" in sys.argv:
         grille()
     sc = setup()
-    if "--preview" in sys.argv:
-        preview(sc)
-        return
     export(sc)
-    import directions
-
-    directions.generate(sc)
-    sc.camera.data.type = "PANO"
-    sc.camera.data.panorama_type = "EQUIRECTANGULAR"
-    sc.cycles.samples = 40
-    for name, x, y in [("Entry", 0, 3.16), ("Bend", 0, 7.92), ("Gallery", 4.21, 8.36)]:
-        render(sc, name + ".exr", (x, y, 1.38), (x, y + 1, 1.38), 1024, 512, True)
     bpy.ops.wm.save_as_mainfile(filepath=str(tools / "Relay.blend"))
-    transport(sc)
-    import subprocess, os
-
-    subprocess.run(
-        [
-            os.getenv("ATLAS_PYTHON", "python3"),
-            str(tools / "finish_light.py"),
-            str(lighting / "Transport.png"),
-        ],
-        check=True,
-    )
-    subprocess.run(
-        [bpy.app.binary_path, "-b", "--python-exit-code", "1", "--python", str(tools / "irradiance.py")],
-        check=True,
-    )
-    hashes()
 
 
 def hashes():
@@ -317,9 +246,6 @@ def hashes():
             "unwrap.py",
             "bake.py",
             "surfaces.py",
-            "finish_light.py",
-            "irradiance.py",
-            "directions.py",
             "transport.cpp",
             "export_transport.py",
             "pack_lighting.py",
