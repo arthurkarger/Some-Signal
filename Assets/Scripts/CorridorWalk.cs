@@ -11,8 +11,7 @@ public sealed class CorridorWalk : MonoBehaviour
     float pitch, vertical;
     Vector3 velocity;
     int moveId=-1, lookId=-1;
-    Vector2 move, stick;
-    Texture2D ring, knob;
+    Vector2 moveOrigin;
     const float FpsInterval = .5f;
     int fpsFrames;
     float fpsElapsed;
@@ -41,7 +40,7 @@ public sealed class CorridorWalk : MonoBehaviour
         nextStep = Random.Range(0, 2);
         walked = StepDistance - .25f;
         if(!Application.isMobilePlatform) Lock(true);
-        else { Input.multiTouchEnabled=true; ring=MakeCircle(true); knob=MakeCircle(false); }
+        else Input.multiTouchEnabled=true;
     }
     void StartAmbience(){
         // The new indoor recording is global; the previous recording belongs to the window only.
@@ -101,7 +100,7 @@ public sealed class CorridorWalk : MonoBehaviour
     }
     void Lock(bool value){Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;}
     void OnDisable(){if(!Application.isMobilePlatform)Lock(false);ResetTouch();velocity=Vector3.zero;ResetSteps(true);if(ambienceSource)ambienceSource.Stop();if(windowSource){windowSource.Stop();windowSource.volume=0f;}}
-    void OnDestroy(){if(ring)Destroy(ring);if(knob)Destroy(knob);if(windowSource)Destroy(windowSource.gameObject);}
+    void OnDestroy(){if(windowSource)Destroy(windowSource.gameObject);}
     void OnApplicationFocus(bool focused){ResetFps();if(!focused){ResetTouch();velocity=Vector3.zero;ResetSteps(true);}}
     void OnApplicationPause(bool paused){
         ResetFps();
@@ -117,24 +116,8 @@ public sealed class CorridorWalk : MonoBehaviour
         if(paused)source.Pause();else source.UnPause();
     }
     void ResetFps(){fpsFrames=0;fpsElapsed=0f;fpsLabel="-- FPS";}
-    void ResetTouch(){moveId=lookId=-1;move=stick=Vector2.zero;}
-    float Radius(){return Mathf.Min(Screen.safeArea.height*.15f,Screen.safeArea.width*.09f);}
-    Vector2 Center(){
-        Rect a=Screen.safeArea; float r=Radius();
-        return new Vector2(a.xMin+r*1.65f,a.yMin+r*1.55f);
-    }
-    static Texture2D MakeCircle(bool outline){
-        const int n=128;
-        var tex=new Texture2D(n,n,TextureFormat.RGBA32,false);
-        var pixels=new Color32[n*n];
-        for(int y=0;y<n;y++)for(int x=0;x<n;x++){
-            float d=new Vector2((x+.5f)/n*2-1,(y+.5f)/n*2-1).magnitude;
-            float edge=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.94f,1,d));
-            float a=outline?Mathf.Lerp(.10f,.65f,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.83f,.91f,d)))*edge:.62f*edge;
-            pixels[y*n+x]=new Color32(235,238,240,(byte)Mathf.RoundToInt(a*255));
-        }
-        tex.SetPixels32(pixels);tex.wrapMode=TextureWrapMode.Clamp;tex.filterMode=FilterMode.Bilinear;tex.Apply(false,true);return tex;
-    }
+    void ResetTouch(){moveId=lookId=-1;moveOrigin=Vector2.zero;}
+    float Radius(){return Mathf.Max(1f,Mathf.Min(Screen.safeArea.height*.15f,Screen.safeArea.width*.09f));}
     void Update(){
         UpdateAmbience();
         // Count rendered game frames, independent of timeScale and input state.
@@ -190,37 +173,53 @@ public sealed class CorridorWalk : MonoBehaviour
         stepSource.PlayOneShot(clip,Random.Range(.85f,1f));
     }
     void ReadTouch(out Vector2 direction,out Vector2 look){
-        move=stick=look=Vector2.zero;
+        direction=look=Vector2.zero;
         bool hasMove=false,hasLook=false;
-        float r=Mathf.Max(1,Radius());
-        Vector2 center=Center();
+        float r=Radius();
         Rect safe=Screen.safeArea;
+        float split=safe.xMin+safe.width*.5f;
+
+        // Release ended touches first, regardless of their order in the input list.
         for(int i=0;i<Input.touchCount;i++){
             Touch t=Input.GetTouch(i);
+            if(t.phase!=TouchPhase.Ended && t.phase!=TouchPhase.Canceled)continue;
+            if(t.fingerId==moveId){moveId=-1;moveOrigin=Vector2.zero;}
+            if(t.fingerId==lookId)lookId=-1;
+        }
+        for(int i=0;i<Input.touchCount;i++){
+            Touch t=Input.GetTouch(i);
+            if(t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled)continue;
             if(t.phase==TouchPhase.Began){
-                bool inStick=(t.position-center).sqrMagnitude<=r*r*1.69f;
-                if(inStick&&moveId<0)moveId=t.fingerId;
-                else if(!inStick&&t.position.x>=safe.xMin+safe.width*.38f&&lookId<0)lookId=t.fingerId;
-            }
-            if(t.phase==TouchPhase.Ended||t.phase==TouchPhase.Canceled){
-                if(t.fingerId==moveId)moveId=-1;
-                if(t.fingerId==lookId)lookId=-1;
-                continue;
+                // Assign each finger to its original half until release.
+                if(t.position.x<split && moveId<0){
+                    moveId=t.fingerId;
+                    moveOrigin=t.position;
+                }else if(t.position.x>=split && lookId<0){
+                    lookId=t.fingerId;
+                }
             }
             if(t.fingerId==moveId){
                 hasMove=true;
-                stick=Vector2.ClampMagnitude((t.position-center)/r,1);
+                Vector2 offset=t.position-moveOrigin;
+                float distance=offset.magnitude;
+                // Float the invisible origin along with long drags so reversing
+                // direction never requires dragging back across the whole screen.
+                if(distance>r){
+                    moveOrigin=t.position-offset*(r/distance);
+                    offset=t.position-moveOrigin;
+                }
+                Vector2 stick=Vector2.ClampMagnitude(offset/r,1f);
                 float m=stick.magnitude;
-                if(m>joystickDeadZone)move=stick/m*Mathf.InverseLerp(joystickDeadZone,1,m);
-            }
-            if(t.fingerId==lookId){
+                if(m>joystickDeadZone)
+                    direction=stick/m*Mathf.InverseLerp(joystickDeadZone,1f,m);
+            }else if(t.fingerId==lookId){
                 hasLook=true;
                 if(t.phase==TouchPhase.Moved)
-                    look=t.deltaPosition*(touchSensitivity/Mathf.Max(1,safe.height));
+                    look=t.deltaPosition*(touchSensitivity/Mathf.Max(1f,safe.height));
             }
         }
-        if(!hasMove)moveId=-1;if(!hasLook)lookId=-1;
-        direction=move;
+        if(!hasMove){moveId=-1;moveOrigin=Vector2.zero;}
+        if(!hasLook)lookId=-1;
     }
     void DrawFps(){
         Rect safe = Screen.safeArea;
@@ -240,17 +239,6 @@ public sealed class CorridorWalk : MonoBehaviour
         GUI.color=old;
     }
     void OnGUI(){
-        if(Event.current.type!=EventType.Repaint)return;
-        DrawFps();
-        if(!Application.isMobilePlatform||!ring||!knob)return;
-        float r=Radius();
-        Vector2 p=Center();p.y=Screen.height-p.y;
-        Color previous=GUI.color;
-        GUI.color=new Color(1,1,1,moveId>=0?.85f:.75f);
-        GUI.DrawTexture(new Rect(p.x-r,p.y-r,2*r,2*r),ring);
-        Vector2 q=p+new Vector2(stick.x,-stick.y)*r*.65f;
-        float k=r*.33f;
-        GUI.DrawTexture(new Rect(q.x-k,q.y-k,k*2,k*2),knob);
-        GUI.color=previous;
+        if(Event.current.type==EventType.Repaint)DrawFps();
     }
 }
