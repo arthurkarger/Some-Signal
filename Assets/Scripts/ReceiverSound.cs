@@ -68,16 +68,65 @@ public sealed class ReceiverSound : MonoBehaviour
     bool running;
     public const string GainParameter="ReceiverGain";
 
+    public RadioCampaign Campaign { get; private set; }
+    RadioCampaignStore store;
+    float pendingSeconds;
+    bool paused;
+    const float CheckpointSeconds=20;
+
     void Start()
     {
+        store=new RadioCampaignStore(Application.persistentDataPath);
+        try
+        {
+            Campaign=store.Open(band.stations);
+            if (store.Recovered) Checkpoint();
+        }
+        catch (System.Exception e)
+        {
+            // Preserve both originals on incompatible saves or storage errors.
+            // Playback remains available, but this session cannot overwrite them.
+            Debug.LogError("Cannot open FM campaign. Using a temporary band. "+e.Message,this);
+            store=null;
+            Campaign=RadioCampaign.Create(band.stations,System.Guid.NewGuid());
+        }
         programs=new Voice[band.stations.Length];
         for (int i=0;i<programs.Length;i++) programs[i]=new Voice(this,band.stations[i].program);
         staticVoice=new Voice(this,hiss);
         beat=new Voice(this,flutter);
     }
 
+    // Only the explicit start of a new campaign may replace a saved seed.
+    // A scene reload, respawn or receiver power cycle uses the current plan.
+    public void BeginNewCampaign()
+    {
+        if (store==null) throw new System.InvalidOperationException("FM campaign storage unavailable");
+        var next=store.NewCampaign(band.stations);
+        Campaign.Sample(radio.Frequency,false,0);
+        Campaign=next;
+        pendingSeconds=0;
+    }
+
+    void Checkpoint()
+    {
+        pendingSeconds=0;
+        if (store==null || Campaign==null || (!Campaign.Dirty && !store.Recovered)) return;
+        try { store.Save(Campaign); }
+        catch (System.Exception e) { Debug.LogWarning("FM checkpoint deferred. "+e.Message,this); }
+    }
+
+    void OnApplicationPause(bool value)
+    {
+        paused=value;
+        if(value) Checkpoint();
+    }
+    void OnApplicationFocus(bool focused) { if (!focused) Checkpoint(); }
+    void OnApplicationQuit() => Checkpoint();
+
     void OnDisable()
     {
+        if (Campaign!=null) Campaign.Sample(0,false,0);
+        Checkpoint();
         if (programs==null) return;
         foreach (var program in programs) program.Stop();
         staticVoice.Stop();
@@ -95,6 +144,13 @@ public sealed class ReceiverSound : MonoBehaviour
     {
         bool active=radio.Powered && radio.Volume>0;
         if (!active && !running) return;
+        float dt=paused || !Application.isFocused || AudioListener.pause ? 0 : Time.deltaTime;
+        Campaign.Sample(radio.Frequency,active,dt);
+        if (active && Campaign.Dirty)
+        {
+            pendingSeconds+=dt;
+            if (pendingSeconds>=CheckpointSeconds) Checkpoint();
+        }
 
         // The volume pot affects the electronics only. The mechanical click
         // remains audible even with the amplifier turned all the way down.
@@ -109,13 +165,12 @@ public sealed class ReceiverSound : MonoBehaviour
         float fade=1-Mathf.Exp(-Time.unscaledDeltaTime*(active?20:41));
         float pass=door ? Mathf.Lerp(door.Transmission,1,door.Interior) : 1;
         float amplitude=active ? pass : 0;
-        float best=0;
+        float best=Campaign.Strength;
         running=false;
         for (int i=0;i<programs.Length;i++)
         {
             var station=band.stations[i];
-            float signal=station.Reception(radio.Frequency);
-            best=Mathf.Max(best,signal);
+            float signal=Campaign.Receiving==i ? best : 0;
             programs[i].Mix(amplitude*station.gain*Mathf.Sqrt(signal),
                 Mathf.Lerp(490,Mathf.Lerp(1100,5700,signal),pass),fade);
             running|=programs[i].Audible;
@@ -124,5 +179,6 @@ public sealed class ReceiverSound : MonoBehaviour
         staticVoice.Mix(amplitude*white,Mathf.Lerp(520,6100,pass),fade);
         beat.Mix(amplitude*interference,Mathf.Lerp(450,3100,pass),fade);
         running|=staticVoice.Audible || beat.Audible;
+        if (!running) Checkpoint();
     }
 }

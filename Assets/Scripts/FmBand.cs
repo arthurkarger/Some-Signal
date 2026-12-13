@@ -1,26 +1,29 @@
 using System;
 using UnityEngine;
 
-// Frequency assignment is independent of listening, interaction and playback.
-// A future save can supply its own station array using the same stable IDs.
+// Authoring data only. Campaign frequencies and exposure never modify this asset.
 [CreateAssetMenu(menuName = "Some Signal/FM band")]
 public sealed class FmBand : ScriptableObject
 {
     public const float Low = 87.5f, High = 108f;
 
+    public enum Kind { Common, Narrative, Secret, Cursed }
+
     [Serializable]
     public struct Station
     {
         public string id;
-        [Range(Low, High)] public float mhz;
+        public Kind kind;
+        public string condition;
+        [Min(0)] public float tolerance;
         [Min(.05f)] public float halfWidth;
         [Range(0,1)] public float gain;
         public AudioClip program;
 
-        public float Reception(float dial)
+        public float Reception(float dial,float center)
         {
-            float x = Mathf.Abs(dial - mhz) / Mathf.Max(.05f, halfWidth);
-            return 1f - Mathf.SmoothStep(0,1,Mathf.InverseLerp(.06f,1f,x));
+            float distance=Mathf.Abs(dial-center);
+            return 1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(tolerance,halfWidth,distance));
         }
     }
 

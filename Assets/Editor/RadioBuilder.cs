@@ -15,8 +15,8 @@ public static partial class CorridorBuilder
 #pragma warning disable 0649
     [Serializable] sealed class Channel
     {
-        public string id, clip;
-        public float mhz, halfWidth, gain;
+        public string id, clip, kind, condition;
+        public float tolerance, halfWidth, gain;
     }
     [Serializable] sealed class Schedule { public Channel[] stations; }
 #pragma warning restore 0649
@@ -24,17 +24,18 @@ public static partial class CorridorBuilder
     static void ProgramRadio(AnalogRadio radio,StudyDoor door)
     {
         var schedule=JsonUtility.FromJson<Schedule>(Load<TextAsset>(FM+"Stations.json").text);
-        var band=GetOrCreate("Band.asset",ScriptableObject.CreateInstance<FmBand>);
-        var ids=new HashSet<string>();
+        var band=GetOrCreate("CampaignBand.asset",ScriptableObject.CreateInstance<FmBand>);
         band.stations=schedule.stations.Select(c=>
         {
-            if (string.IsNullOrEmpty(c.id) || !ids.Add(c.id) || c.mhz<FmBand.Low || c.mhz>FmBand.High ||
-                c.halfWidth<.05f || c.gain<=0 || c.gain>1)
+            if (!Enum.TryParse<FmBand.Kind>(c.kind,out var kind) || !Enum.IsDefined(typeof(FmBand.Kind),kind) ||
+                !(c.gain>0 && c.gain<=1))
                 throw new InvalidDataException("Invalid FM programme "+c.id);
-            return new FmBand.Station {id=c.id,mhz=c.mhz,halfWidth=c.halfWidth,gain=c.gain,
+            return new FmBand.Station {id=c.id,kind=kind,condition=c.condition,
+                tolerance=c.tolerance,halfWidth=c.halfWidth,gain=c.gain,
                 program=Load<AudioClip>(FM+c.clip+".ogg")};
         }).ToArray();
 
+        RadioCampaign.Validate(band.stations);
         var speaker=new GameObject("RX-47 loudspeaker");
         speaker.transform.SetParent(radio.transform,false);
         speaker.transform.localPosition=new Vector3(.116f,.01f,0);

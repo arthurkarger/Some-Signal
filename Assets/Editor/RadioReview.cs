@@ -23,11 +23,10 @@ static class RadioReview
         Check(rx.sound.bus.audioMixer.GetFloat(ReceiverSound.GainParameter,out _),"mixer fader");
         var plan=rx.sound.band.stations;
         Check(plan.Length>0 && rx.sound.hiss && rx.sound.flutter && rx.sound.switchClick.clip,"audio assets");
+        CampaignReview.Run(plan);
         foreach (var station in plan)
         {
             Check(station.program && station.program.samples>0,"empty programme");
-            Check(station.Reception(station.mhz)==1 && station.Reception(station.mhz+.5f*station.halfWidth)>.25f &&
-                  station.Reception(station.mhz+station.halfWidth*1.01f)==0,"reception curve");
         }
         FmBand.Noise(1,out float noise,out float beat);
         Check(noise==0 && beat==0,"noise at lock");

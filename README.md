@@ -16,6 +16,8 @@ Um corredor residencial em primeira pessoa na Unity **6000.0.83f1** com URP **17
 2. Em um checkout novo, o editor gera `Assets/Generated/Corridor.unity`. Ao mudar de plataforma ou atualizar uma cópia existente, use **Some Signal → Generate corridor** para regenerar a cena.
 3. No PC, use WASD e mouse. Esc libera o cursor e um clique retoma o controle. No Android, arraste à esquerda para mover com o analógico invisível e à direita para olhar em volta.
 
+No escritório, use **E** ou toque na mão branca para operar o RX-47. [Controles, frequências por campanha e testes do rádio](Docs/FM.md).
+
 O fluxo [Build Some Signal APK](https://github.com/arthurkarger/Evergrove-unityport/actions/workflows/build-some-signal.yml) do Evergrove-unityport obtém a main deste repositório e chama `SomeSignalAndroidBuild.Build`. O identificador Android é `com.somesignal.game`. O APK está no artefato `Some-Signal-Android`. As capturas do editor ficam no artefato `Some-Signal-Review`.
 
 ## Conteúdo
