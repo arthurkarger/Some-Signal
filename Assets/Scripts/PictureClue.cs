@@ -18,6 +18,7 @@ public sealed partial class RadioCampaign
         public Step step;
         public bool officeOpen,bathOpen;
         public bool breathHeard,stepsHeard;
+        public int spiritSightings;
     }
 
     static Clue SelectPicture(Guid seed)
@@ -33,6 +34,18 @@ public sealed partial class RadioCampaign
     public string Picture => clue.picture;
     public bool OfficeOpen => clue.officeOpen;
     public bool BathOpen => clue.bathOpen;
+
+    public int SpiritSightings => clue.spiritSightings;
+    public bool CanSeeSpirit => Progress>=Step.Released &&
+        SpiritSightings<(Progress==Step.Unlocked?5:2);
+
+    public bool RecordSpiritSighting()
+    {
+        if (!CanSeeSpirit) return false;
+        clue.spiritSightings++;
+        Dirty=true;
+        return true;
+    }
 
     public bool BreathHeard => clue.breathHeard;
     public bool StepsHeard => clue.stepsHeard;

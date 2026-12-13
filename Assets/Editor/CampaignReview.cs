@@ -136,6 +136,7 @@ static class CampaignReview
             Require(!game.Detach(id) && !game.Collect() && !game.RecordDoors(false,true),"early use");
             Require(!game.BreathHeard && !game.StepsHeard && !game.MarkBreathHeard(),"early bathroom manifestation");
             Require(game.MarkStepsHeard() && !game.MarkStepsHeard(),"steps once");
+            Require(!game.RecordSpiritSighting(),"spirit before narrative");
             game.Sample(mhz,true,2.95f);
             game.Sample(mhz+.09f,true,.5f);
             game.Sample(mhz,true,2.95f);
@@ -148,6 +149,7 @@ static class CampaignReview
                 Require(game.Sample(mhz-.07f,true,1f/60)==(i==179),"continuous time "+i);
             Require(!game.Sample(mhz,true,3),"double release");
             Reload(RadioCampaign.Step.Released);
+            Require(game.RecordSpiritSighting() && game.RecordSpiritSighting() && !game.RecordSpiritSighting(),"early spirit budget");
             Require(!game.Detach("other") && game.Detach(id) && !game.Detach(id),"frame");
             Reload(RadioCampaign.Step.Fallen);
             Require(!game.RecordDoors(true,true) && game.Collect() && !game.Collect(),"collect");
@@ -155,6 +157,7 @@ static class CampaignReview
             Require(game.RecordDoors(true,true),"unlock");
             Reload(RadioCampaign.Step.Unlocked);
             Require(game.OfficeOpen && game.BathOpen,"open states");
+            Require(game.SpiritSightings==2 && game.RecordSpiritSighting(),"spirit saved and later budget");
             Require(game.StepsHeard && !game.MarkStepsHeard(),"steps persist");
             Require(game.MarkBreathHeard() && !game.MarkBreathHeard(),"breath once");
             game.RecordDoors(false,false);
@@ -164,6 +167,15 @@ static class CampaignReview
             var next=store.NewCampaign(catalog);
             Require(next.Progress==RadioCampaign.Step.Listening && !next.BathOpen && !next.OfficeOpen,"fresh puzzle");
             Require(!next.BreathHeard && !next.StepsHeard,"new campaign resets manifestations");
+            Require(game.SpiritSightings==3 && next.SpiritSightings==0,"spirit persistence and reset");
+            Require(PeripheralSpiritRules.InPeripheral(30f,.87f) &&
+                PeripheralSpiritRules.InPeripheral(-30f,.13f) &&
+                !PeripheralSpiritRules.InPeripheral(0f,.5f) &&
+                !PeripheralSpiritRules.InPeripheral(50f,1.05f),"peripheral window");
+            Require(PeripheralSpiritRules.ShouldVanish(30f,27f,.84f) &&
+                PeripheralSpiritRules.ShouldVanish(-30f,-27f,.16f) &&
+                !PeripheralSpiritRules.ShouldVanish(30f,31f,.89f) &&
+                PeripheralSpiritRules.ShouldVanish(30f,30f,1.01f),"spirit gaze response");
             Debug.Log("Puzzle check OK: 512 old saves, five pictures, uninterrupted time, wrong channel, power, pause, reload, key, doors and manifestation persistence");
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir,true); }

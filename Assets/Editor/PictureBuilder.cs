@@ -45,6 +45,7 @@ public static partial class CorridorBuilder
         puzzle.bath=bath;
         puzzle.sound=player.receiver.sound;
         puzzle.circuit=Object.FindFirstObjectByType<RelayCircuit>();
+        puzzle.spiritModel=PeripheralSpiritAsset.Find();
         var meshes=Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
         puzzle.pictures=RadioCampaign.Pictures.Select(id=>
         {
