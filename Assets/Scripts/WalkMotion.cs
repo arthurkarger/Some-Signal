@@ -22,8 +22,8 @@ public sealed class WalkMotion
         }
     }
 
-    Spring motor, weight, turn, blend;
-    Vector2 previousVelocity, requested;
+    Spring motor, weight, turn, blend, lean;
+    Vector2 requested;
     float phase, rest, breath;
     bool right;
     public Vector3 Offset { get; private set; }
@@ -36,8 +36,8 @@ public sealed class WalkMotion
 
     public void Reset()
     {
-        motor = weight = turn = blend = default;
-        previousVelocity = requested = Vector2.zero;
+        motor = weight = turn = blend = lean = default;
+        requested = Vector2.zero;
         phase = .5f;
         rest = breath = Pace = 0;
         Offset = Angles = Vector3.zero;
@@ -95,8 +95,8 @@ public sealed class WalkMotion
             if (rest > .35f) phase = .5f;
         }
 
-        Vector2 acceleration = (motor.value - previousVelocity) / dt;
-        previousVelocity = motor.value;
+        lean.Advance(motor.value, 34f, dt);
+        Vector2 acceleration = lean.rate;
         float sine = Mathf.Sin(yaw * Mathf.Deg2Rad), cosine = Mathf.Cos(yaw * Mathf.Deg2Rad);
         Vector2 load = new Vector2(acceleration.x * cosine - acceleration.y * sine,
                                     acceleration.y * cosine + acceleration.x * sine);
@@ -107,7 +107,7 @@ public sealed class WalkMotion
         float walk = blend.value.x;
         float lateral = (right ? 1 : -1) * Mathf.Sin(phase * Mathf.PI) * walk;
         float rise = -Mathf.Cos(phase * 2f * Mathf.PI) * walk;
-        float strafe = (motor.value.x * cosine - motor.value.y * sine) / speed;
+        float strafe = (lean.value.x * cosine - lean.value.y * sine) / speed;
         breath += dt * (2f * Mathf.PI / 4.6f);
         if (breath >= 2f * Mathf.PI) breath -= 2f * Mathf.PI;
         float inhale = Mathf.Sin(breath) * blend.value.y;
