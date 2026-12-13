@@ -17,6 +17,7 @@ public sealed partial class RadioCampaign
         public string picture;
         public Step step;
         public bool officeOpen,bathOpen;
+        public bool breathHeard,stepsHeard;
     }
 
     static Clue SelectPicture(Guid seed)
@@ -32,6 +33,25 @@ public sealed partial class RadioCampaign
     public string Picture => clue.picture;
     public bool OfficeOpen => clue.officeOpen;
     public bool BathOpen => clue.bathOpen;
+
+    public bool BreathHeard => clue.breathHeard;
+    public bool StepsHeard => clue.stepsHeard;
+
+    public bool MarkBreathHeard()
+    {
+        if (clue.breathHeard || Progress!=Step.Unlocked) return false;
+        clue.breathHeard=true;
+        Dirty=true;
+        return true;
+    }
+
+    public bool MarkStepsHeard()
+    {
+        if (clue.stepsHeard) return false;
+        clue.stepsHeard=true;
+        Dirty=true;
+        return true;
+    }
 
     bool Listen(float dial,float seconds)
     {

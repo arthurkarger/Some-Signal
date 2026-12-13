@@ -16,9 +16,11 @@ public sealed class HousePuzzle : MonoBehaviour
     RelayOptics optics;
     float lastOffice,lastBath;
     bool dropping;
+    ParanormalAudio paranormal;
 
     void LateUpdate()
     {
+        if (paranormal!=null) paranormal.Tick(game);
         if (!dropping && lastOffice==office.Aperture && lastBath==bath.Aperture) return;
         lastOffice=office.Aperture;
         lastBath=bath.Aperture;
@@ -32,16 +34,19 @@ public sealed class HousePuzzle : MonoBehaviour
         optics=circuit.GetComponent<RelayOptics>();
         sound.CampaignChanged+=Restore;
         Restore(sound.Campaign);
+        paranormal=new ParanormalAudio(this);
     }
 
     void OnDestroy()
     {
         if (sound) sound.CampaignChanged-=Restore;
+        paranormal?.Dispose();
     }
 
     public void Restore(RadioCampaign campaign)
     {
         game=campaign;
+        paranormal?.Reset();
         dropping=false;
         if (optics) optics.InvalidateReflection();
         foreach (var picture in pictures)

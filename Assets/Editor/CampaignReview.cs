@@ -134,6 +134,8 @@ static class CampaignReview
                 Require(game.Progress==expected && game.Picture==id && game.Center(index)==mhz,"checkpoint "+expected);
             };
             Require(!game.Detach(id) && !game.Collect() && !game.RecordDoors(false,true),"early use");
+            Require(!game.BreathHeard && !game.StepsHeard && !game.MarkBreathHeard(),"early bathroom manifestation");
+            Require(game.MarkStepsHeard() && !game.MarkStepsHeard(),"steps once");
             game.Sample(mhz,true,2.95f);
             game.Sample(mhz+.09f,true,.5f);
             game.Sample(mhz,true,2.95f);
@@ -153,12 +155,16 @@ static class CampaignReview
             Require(game.RecordDoors(true,true),"unlock");
             Reload(RadioCampaign.Step.Unlocked);
             Require(game.OfficeOpen && game.BathOpen,"open states");
+            Require(game.StepsHeard && !game.MarkStepsHeard(),"steps persist");
+            Require(game.MarkBreathHeard() && !game.MarkBreathHeard(),"breath once");
             game.RecordDoors(false,false);
             Reload(RadioCampaign.Step.Unlocked);
             Require(!game.OfficeOpen && !game.BathOpen,"closed states");
+            Require(game.BreathHeard && game.StepsHeard && !game.MarkBreathHeard(),"manifestations persist");
             var next=store.NewCampaign(catalog);
             Require(next.Progress==RadioCampaign.Step.Listening && !next.BathOpen && !next.OfficeOpen,"fresh puzzle");
-            Debug.Log("Puzzle check OK: 512 old saves, five pictures, uninterrupted time, wrong channel, power, pause, reload, key and doors");
+            Require(!next.BreathHeard && !next.StepsHeard,"new campaign resets manifestations");
+            Debug.Log("Puzzle check OK: 512 old saves, five pictures, uninterrupted time, wrong channel, power, pause, reload, key, doors and manifestation persistence");
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir,true); }
     }

@@ -114,7 +114,7 @@ public sealed partial class RadioCampaign
         this.catalog=catalog;
         this.channels=channels;
         Seed=seed;
-        this.clue=new Clue{picture=clue.picture,step=clue.step,officeOpen=clue.officeOpen,bathOpen=clue.bathOpen};
+        this.clue=new Clue{picture=clue.picture,step=clue.step,officeOpen=clue.officeOpen,bathOpen=clue.bathOpen,breathHeard=clue.breathHeard,stepsHeard=clue.stepsHeard};
     }
 
     public static RadioCampaign Restore(FmBand.Station[] stations,Snapshot saved)

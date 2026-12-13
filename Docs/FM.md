@@ -56,3 +56,7 @@ python3 Tools/study_pack.py --bath
 ```
 
 Depois da importação na Unity, use **Some Signal → Generate corridor**. O gerador une os acabamentos de cada quadro sem alterar o FBX original e monta as duas folhas de porta nas dobradiças.
+
+## Primeiras manifestações sonoras
+
+Coloque `ParanormalBreath1.ogg`, `ParanormalBreath2.ogg`, `ParanormalSteps1.ogg` e `ParanormalSteps2.ogg` em `Assets/Resources/Audio`. Cada evento escolhe uma das duas variações disponíveis. A respiração toca em 3D, uma única vez ao cruzar o limite interno do banheiro destrancado. Os passos vêm do corredor após 1,8 s de recepção contínua da música canvas, com o jogador próximo ao rádio. O áudio da música não é interrompido. Os dois eventos gravam seus próprios flags opcionais no save v2; saves anteriores continuam compatíveis. Arquivos ausentes não consomem o evento. O teste de campanha verifica persistência e reset.

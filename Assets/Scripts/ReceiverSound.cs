@@ -71,6 +71,19 @@ public sealed class ReceiverSound : MonoBehaviour
     public const string GainParameter="ReceiverGain";
 
     public RadioCampaign Campaign { get; private set; }
+
+    // Only a real, tuned programme qualifies; a missing clip or silent dial does not.
+    public bool NarrativePlaying
+    {
+        get
+        {
+            if (paused || !Application.isFocused || AudioListener.pause || !radio ||
+                !radio.Powered || radio.Volume<=.05f || Campaign==null || programs==null) return false;
+            int i=Campaign.Receiving;
+            return i>=0 && i<programs.Length && programs[i]!=null && programs[i].Audible &&
+                Campaign.Station(i).id==RadioCampaign.PictureStation && Campaign.Strength>=.78f;
+        }
+    }
     RadioCampaignStore store;
     float pendingSeconds;
     bool paused;
