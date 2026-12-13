@@ -8,7 +8,10 @@ public static class SomeSignalAndroidBuild
     public static void Build(){
         if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)throw new InvalidOperationException("Android target required");
         CorridorBuilder.Generate();
-        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-relayReview") >= 0) RelayReview.Capture();
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-relayReview") >= 0) {
+            WalkReview.Run();
+            RelayReview.Capture();
+        }
         PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android,"com.somesignal.game");
         PlayerSettings.bundleVersion="0.1.0";
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.LandscapeLeft;

@@ -260,6 +260,8 @@ public static class CorridorBuilder
         Box(6.69f,1.3f,8.36f,.18f,2.6f,1.92f);
         Box(-.68f,.59f,5.93f,.56f,1.18f,1.22f);
         Box(4.26f,.35f,7.517f,1.32f,.7f,.234f);
+        // The casements and sill project up to 22 cm into the walkable bay.
+        Box(0,1.585f,9.21f,1.34f,1.6f,.22f);
     }
 
     static Texture2DArray EnvironmentBasis()
@@ -297,9 +299,11 @@ public static class CorridorBuilder
         var player = new GameObject("Player");
         player.transform.position = new Vector3(0,.04f,1);
         var body = player.AddComponent<CharacterController>();
-        body.height = 1.76f;
+        body.height = 1.78f;
         body.radius = .28f;
-        body.center = new Vector3(0,.88f,0);
+        body.center = new Vector3(0,.89f,0);
+        body.skinWidth = .025f;
+        body.minMoveDistance = 0;
         body.stepOffset = .18f;
         var cam = new GameObject("Main Camera");
         cam.tag = "MainCamera";

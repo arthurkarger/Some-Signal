@@ -4,12 +4,17 @@ using UnityEngine;
 public sealed class CorridorWalk : MonoBehaviour
 {
     public Transform view;
-    public float speed=2.25f, mouseSensitivity=2.1f;
+    public float speed=1.60f, mouseSensitivity=2.1f;
     [Range(60,240)] public float touchSensitivity=150f;
     [Range(0,.3f)] public float joystickDeadZone=.10f;
     CharacterController body;
-    float pitch, vertical;
-    Vector3 velocity;
+    readonly WalkMotion motion = new WalkMotion();
+    float yaw, pitch, vertical;
+    Vector3 eyeAnchor, capCenter;
+    float eyeRadius;
+    Camera lens;
+    int screenWidth, screenHeight;
+    bool suspended;
     int moveId=-1, lookId=-1;
     Vector2 moveOrigin;
     const float FpsInterval = .5f;
@@ -17,7 +22,8 @@ public sealed class CorridorWalk : MonoBehaviour
     float fpsElapsed;
     string fpsLabel = "-- FPS";
     GUIStyle fpsStyle;
-    const float StepDistance = .95f;
+    // Both recordings have about 135 ms before the first strong transient.
+    const float StepLeadIn = .12f;
     AudioSource stepSource;
     AudioSource ambienceSource, windowSource;
     AudioLowPassFilter windowFilter;
@@ -25,9 +31,30 @@ public sealed class CorridorWalk : MonoBehaviour
     const float WindowNear = .85f, WindowFar = 4.5f;
     const float InteriorVolume = .45f, WindowVolume = 1f;
     AudioClip[] stepClips;
-    int nextStep;
-    float walked, idleTime;
-    void Awake(){body=GetComponent<CharacterController>();}
+    void Awake() => Bind();
+
+    void Bind()
+    {
+        body = GetComponent<CharacterController>();
+        yaw = transform.eulerAngles.y;
+        eyeAnchor = view.localPosition;
+        lens = view.GetComponent<Camera>();
+        capCenter = body.center + Vector3.up * (body.height * .5f - body.radius);
+        FitLens();
+    }
+
+    void FitLens()
+    {
+        screenWidth = Screen.width;
+        screenHeight = Screen.height;
+        // Keep the complete near rectangle inside the swept upper capsule.
+        // This works at every pitch and roll, without casting rays each frame.
+        float halfHeight = lens.nearClipPlane * Mathf.Tan(.5f * lens.fieldOfView * Mathf.Deg2Rad);
+        float nearRadius = Mathf.Sqrt(lens.nearClipPlane * lens.nearClipPlane +
+                                       halfHeight * halfHeight * (1f + lens.aspect * lens.aspect));
+        eyeRadius = Mathf.Max(0f, body.radius - body.skinWidth - nearRadius - .002f);
+    }
+
     void Start(){
         Application.targetFrameRate=60;
         StartAmbience();
@@ -37,8 +64,6 @@ public sealed class CorridorWalk : MonoBehaviour
         stepSource.loop = false;
         stepSource.spatialBlend = 0f;
         stepSource.volume = .75f;
-        nextStep = Random.Range(0, 2);
-        walked = StepDistance - .25f;
         if(!Application.isMobilePlatform) Lock(true);
         else Input.multiTouchEnabled=true;
     }
@@ -99,12 +124,17 @@ public sealed class CorridorWalk : MonoBehaviour
         if(windowSource)windowSource.Play();
     }
     void Lock(bool value){Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;}
-    void OnDisable(){if(!Application.isMobilePlatform)Lock(false);ResetTouch();velocity=Vector3.zero;ResetSteps(true);if(ambienceSource)ambienceSource.Stop();if(windowSource){windowSource.Stop();windowSource.volume=0f;}}
+    void OnDisable(){
+        if(!Application.isMobilePlatform)Lock(false);
+        Suspend();
+        if(ambienceSource)ambienceSource.Stop();
+        if(windowSource){windowSource.Stop();windowSource.volume=0f;}
+    }
     void OnDestroy(){if(windowSource)Destroy(windowSource.gameObject);}
-    void OnApplicationFocus(bool focused){ResetFps();if(!focused){ResetTouch();velocity=Vector3.zero;ResetSteps(true);}}
+    void OnApplicationFocus(bool focused){ResetFps();if(!focused)Suspend();}
     void OnApplicationPause(bool paused){
         ResetFps();
-        if(paused){ResetTouch();velocity=Vector3.zero;ResetSteps(true);}
+        if(paused)Suspend();
         ambiencePaused=paused;
         if(isActiveAndEnabled){
             PauseAmbience(ambienceSource,paused);
@@ -119,7 +149,6 @@ public sealed class CorridorWalk : MonoBehaviour
     void ResetTouch(){moveId=lookId=-1;moveOrigin=Vector2.zero;}
     float Radius(){return Mathf.Max(1f,Mathf.Min(Screen.safeArea.height*.15f,Screen.safeArea.width*.09f));}
     void Update(){
-        UpdateAmbience();
         // Count rendered game frames, independent of timeScale and input state.
         fpsElapsed += Time.unscaledDeltaTime;
         fpsFrames++;
@@ -128,50 +157,101 @@ public sealed class CorridorWalk : MonoBehaviour
             fpsFrames = 0;
             fpsElapsed = 0f;
         }
+        if (ambiencePaused || !Application.isFocused || Time.deltaTime <= 0f)
+        {
+            Suspend();
+            return;
+        }
         Vector2 direction, look;
         if(Application.isMobilePlatform){
             ReadTouch(out direction,out look);
         }else{
             if(Input.GetKeyDown(KeyCode.Escape))Lock(false);
-            if(Cursor.lockState!=CursorLockMode.Locked){velocity=Vector3.zero;ResetSteps(true);if(Input.GetMouseButtonDown(0))Lock(true);return;}
+            if(Cursor.lockState!=CursorLockMode.Locked){
+                Suspend();
+                if(Input.GetMouseButtonDown(0))Lock(true);
+                UpdateAmbience();
+                return;
+            }
             look=new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*mouseSensitivity;
             direction=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
         }
-        transform.Rotate(0,look.x,0);
-        pitch=Mathf.Clamp(pitch-look.y,-82,82);
-        if(view)view.localRotation=Quaternion.Euler(pitch,0,0);
-        Vector3 target=transform.TransformDirection(Vector3.ClampMagnitude(new Vector3(direction.x,0,direction.y),1))*speed;
-        velocity=Vector3.MoveTowards(velocity,target,12*Time.deltaTime);
-        vertical=body.isGrounded?-1.5f:Mathf.Max(vertical-18*Time.deltaTime,-20);
-        Vector3 before=transform.position;
-        body.Move((velocity+Vector3.up*vertical)*Time.deltaTime);
-        Vector3 displacement=transform.position-before;
-        displacement.y=0f;
-        UpdateSteps(displacement.magnitude, direction.sqrMagnitude>.0001f);
+        Tick(direction, look, Time.deltaTime);
+        UpdateAmbience();
     }
-    void ResetSteps(bool stopAudio){
-        walked=StepDistance-.25f;
-        idleTime=0f;
-        if(stopAudio && stepSource)stepSource.Stop();
+
+    void Suspend()
+    {
+        if (suspended) return;
+        suspended = true;
+        ResetTouch();
+        motion.Reset();
+        vertical = 0;
+        if (stepSource) stepSource.Stop();
+        if (body && view) ApplyPose();
     }
-    void UpdateSteps(float distance,bool moving){
-        if(!stepSource || stepClips==null)return;
-        if(!body.isGrounded || !moving || distance<.05f*Time.deltaTime){
-            idleTime+=Time.deltaTime;
-            if(idleTime>.18f)walked=StepDistance-.25f;
-            return;
+
+    void ApplyPose()
+    {
+        if (screenWidth != Screen.width || screenHeight != Screen.height) FitLens();
+        Vector3 eye = capCenter + Vector3.ClampMagnitude(eyeAnchor + motion.Offset - capCenter, eyeRadius);
+        Vector3 rotation = motion.Angles;
+        rotation.x += pitch;
+        view.SetLocalPositionAndRotation(eye, Quaternion.Euler(rotation));
+    }
+
+    // Look is already an integrated delta in degrees. Subdivide only long frames,
+    // distributing the same total turn and limiting displacement after a hitch.
+    bool Tick(Vector2 direction, Vector2 look, float elapsed)
+    {
+        suspended = false;
+        float duration = Mathf.Min(elapsed, .1f);
+        int count = Mathf.Max(1, Mathf.CeilToInt(duration * 30f));
+        float dt = duration / count;
+        look /= count;
+        bool contact = false;
+        for (int i = 0; i < count; i++)
+        {
+            float midYaw = yaw + look.x * .5f;
+            Vector2 travel = motion.Plan(direction, midYaw, speed, dt);
+            yaw = Mathf.Repeat(yaw + look.x, 360f);
+            float oldPitch = pitch;
+            pitch = Mathf.Clamp(pitch - look.y, -82f, 82f);
+            if (look.x != 0f) transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            vertical = body.isGrounded ? -1.5f : Mathf.Max(vertical - 18f * dt, -20f);
+            Vector3 before = transform.position;
+            CollisionFlags flags = body.Move(new Vector3(travel.x, vertical * dt, travel.y));
+            Vector3 accepted = transform.position - before;
+            if (motion.Resolve(new Vector2(accepted.x, accepted.z), (flags & CollisionFlags.Below) != 0,
+                               yaw, new Vector2(look.x, oldPitch - pitch), speed, dt))
+            {
+                contact = true;
+                if (stepSource) PlayStep();
+            }
         }
-        idleTime=0f;
-        walked+=distance;
-        if(walked<StepDistance)return;
-        walked%=StepDistance;
-        AudioClip clip=stepClips[nextStep];
-        nextStep=1-nextStep;
-        if(!clip)return;
-        stepSource.pitch=Random.Range(.96f,1.04f);
-        stepSource.panStereo=nextStep==0?-.08f:.08f;
-        stepSource.PlayOneShot(clip,Random.Range(.85f,1f));
+        ApplyPose();
+        return contact;
     }
+
+    void PlayStep()
+    {
+        AudioClip clip = stepClips[motion.RightFoot ? 1 : 0];
+        if (!clip) return;
+        stepSource.clip = clip;
+        stepSource.timeSamples = Mathf.RoundToInt(StepLeadIn * clip.frequency);
+        stepSource.pitch = Random.Range(.975f, 1.025f);
+        stepSource.panStereo = motion.RightFoot ? .065f : -.065f;
+        stepSource.volume = Mathf.Lerp(.32f, .75f, motion.Pace) * Random.Range(.94f, 1f);
+        stepSource.Play();
+    }
+
+#if UNITY_EDITOR
+    // Exercise the exact player code with deterministic inputs and no audio.
+    public void BindForReview() => Bind();
+    public bool ReviewTick(Vector2 move, Vector2 look, float dt) => Tick(move, look, dt);
+    public void ResetForReview() => Suspend();
+#endif
+
     void ReadTouch(out Vector2 direction,out Vector2 look){
         direction=look=Vector2.zero;
         bool hasMove=false,hasLook=false;

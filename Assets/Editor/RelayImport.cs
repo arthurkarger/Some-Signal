@@ -7,6 +7,17 @@ sealed class RelayImport : AssetPostprocessor
 {
     public override uint GetVersion() => 5;
 
+    void OnPreprocessAudio()
+    {
+        if (!assetPath.StartsWith("Assets/Resources/Audio/StepWood", StringComparison.Ordinal)) return;
+        // Sample-accurate seeks to the heel strike for the two short clips only.
+        var importer = (AudioImporter)assetImporter;
+        var settings = importer.defaultSampleSettings;
+        settings.loadType = AudioClipLoadType.DecompressOnLoad;
+        settings.compressionFormat = AudioCompressionFormat.PCM;
+        importer.defaultSampleSettings = settings;
+    }
+
     void OnPreprocessModel()
     {
         if (!assetPath.StartsWith("Assets/Art/Models/", StringComparison.Ordinal)) return;
