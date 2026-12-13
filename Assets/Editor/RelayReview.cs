@@ -72,6 +72,17 @@ static class RelayReview
             Still("StudyOpen",new Vector3(5.13f,1.64f,8.36f),new Vector3(6.6f,1.21f,8.36f));
             Still("Study",new Vector3(6.92f,1.61f,8.37f),new Vector3(9.76f,1.23f,8.58f));
             Still("Receiver",new Vector3(8.48f,1.61f,9.01f),new Vector3(9.02f,1.35f,10));
+            var rx=Object.FindFirstObjectByType<AnalogRadio>();
+            var seat=rx.Seat(camera);
+            try
+            {
+                Still("RX47Off",seat,seat+Vector3.forward);
+                rx.Preview(true,94.5f,.82f);
+                Still("RX47On",seat,seat+Vector3.forward);
+                rx.Preview(true,FmBand.High,.23f);
+                Still("RX47End",seat,seat+Vector3.forward);
+            }
+            finally { rx.Preview(false,AnalogRadio.StartMHz,AnalogRadio.StartVolume); }
             Still("OfficeDesk",new Vector3(9.04f,1.61f,7.77f),new Vector3(9.78f,.91f,8.58f));
             Still("Stacks",new Vector3(8.21f,1.61f,8.43f),new Vector3(8.78f,1.26f,6.56f));
             StudyReview.Close(door);

@@ -139,6 +139,7 @@ public static partial class CorridorBuilder
                 lod.RecalculateBounds();
             }
         }
+        EquipRadio(player,meshes);
         Debug.Log($"Study verified {meshes.Length} meshes, {count} triangles, {finishes.Count} finishes");
         AudioSource Source(string name, Transform parent, Vector3 pos)
         {

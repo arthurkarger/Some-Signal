@@ -1,0 +1,8 @@
+{
+    "stations": [
+        { "id":"lago",  "mhz":89.1,  "halfWidth":0.57, "gain":0.71, "clip":"Lago" },
+        { "id":"costa", "mhz":94.5,  "halfWidth":0.45, "gain":0.66, "clip":"Costa" },
+        { "id":"vale",  "mhz":100.8, "halfWidth":0.62, "gain":0.68, "clip":"Vale" },
+        { "id":"serra", "mhz":105.9, "halfWidth":0.51, "gain":0.70, "clip":"Serra" }
+    ]
+}

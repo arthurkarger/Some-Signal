@@ -10,6 +10,7 @@ public static class SomeSignalAndroidBuild
         CorridorBuilder.Generate();
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-relayReview") >= 0) {
             WalkReview.Run();
+            RadioReview.Run();
             RelayReview.Capture();
         }
         PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android,"com.somesignal.game");
