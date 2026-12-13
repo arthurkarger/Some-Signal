@@ -13,6 +13,11 @@ public sealed class CorridorWalk : MonoBehaviour
     int moveId=-1, lookId=-1;
     Vector2 move, stick;
     Texture2D ring, knob;
+    const float FpsInterval = .5f;
+    int fpsFrames;
+    float fpsElapsed;
+    string fpsLabel = "-- FPS";
+    GUIStyle fpsStyle;
     void Awake(){body=GetComponent<CharacterController>();}
     void Start(){
         Application.targetFrameRate=60;
@@ -22,8 +27,9 @@ public sealed class CorridorWalk : MonoBehaviour
     void Lock(bool value){Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;}
     void OnDisable(){if(!Application.isMobilePlatform)Lock(false);ResetTouch();velocity=Vector3.zero;}
     void OnDestroy(){if(ring)Destroy(ring);if(knob)Destroy(knob);}
-    void OnApplicationFocus(bool focused){if(!focused){ResetTouch();velocity=Vector3.zero;}}
-    void OnApplicationPause(bool paused){if(paused){ResetTouch();velocity=Vector3.zero;}}
+    void OnApplicationFocus(bool focused){ResetFps();if(!focused){ResetTouch();velocity=Vector3.zero;}}
+    void OnApplicationPause(bool paused){ResetFps();if(paused){ResetTouch();velocity=Vector3.zero;}}
+    void ResetFps(){fpsFrames=0;fpsElapsed=0f;fpsLabel="-- FPS";}
     void ResetTouch(){moveId=lookId=-1;move=stick=Vector2.zero;}
     float Radius(){return Mathf.Min(Screen.safeArea.height*.15f,Screen.safeArea.width*.09f);}
     Vector2 Center(){
@@ -43,6 +49,14 @@ public sealed class CorridorWalk : MonoBehaviour
         tex.SetPixels32(pixels);tex.wrapMode=TextureWrapMode.Clamp;tex.filterMode=FilterMode.Bilinear;tex.Apply(false,true);return tex;
     }
     void Update(){
+        // Count rendered game frames, independent of timeScale and input state.
+        fpsElapsed += Time.unscaledDeltaTime;
+        fpsFrames++;
+        if(fpsElapsed >= FpsInterval){
+            fpsLabel = Mathf.RoundToInt(fpsFrames / fpsElapsed) + " FPS";
+            fpsFrames = 0;
+            fpsElapsed = 0f;
+        }
         Vector2 direction, look;
         if(Application.isMobilePlatform){
             ReadTouch(out direction,out look);
@@ -93,8 +107,27 @@ public sealed class CorridorWalk : MonoBehaviour
         if(!hasMove)moveId=-1;if(!hasLook)lookId=-1;
         direction=move;
     }
+    void DrawFps(){
+        Rect safe = Screen.safeArea;
+        int font = Mathf.Clamp(Mathf.RoundToInt(safe.height * .022f), 12, 60);
+        if(fpsStyle == null){
+            fpsStyle = new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleLeft, fontStyle=FontStyle.Normal, padding=new RectOffset(0,0,0,0)};
+            fpsStyle.normal.textColor=Color.white;
+        }
+        fpsStyle.fontSize=font;
+        float margin=Mathf.Max(6f,font*.45f);
+        Rect rect=new Rect(safe.xMin+margin,Screen.height-safe.yMax+margin,font*6f,font*1.5f);
+        Color old=GUI.color;
+        GUI.color=new Color(0,0,0,.8f);
+        GUI.Label(new Rect(rect.x+1,rect.y+1,rect.width,rect.height),fpsLabel,fpsStyle);
+        GUI.color=new Color(1,1,1,.85f);
+        GUI.Label(rect,fpsLabel,fpsStyle);
+        GUI.color=old;
+    }
     void OnGUI(){
-        if(!Application.isMobilePlatform||Event.current.type!=EventType.Repaint||!ring||!knob)return;
+        if(Event.current.type!=EventType.Repaint)return;
+        DrawFps();
+        if(!Application.isMobilePlatform||!ring||!knob)return;
         float r=Radius();
         Vector2 p=Center();p.y=Screen.height-p.y;
         Color previous=GUI.color;
