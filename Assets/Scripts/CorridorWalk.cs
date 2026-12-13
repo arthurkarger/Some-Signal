@@ -20,12 +20,15 @@ public sealed class CorridorWalk : MonoBehaviour
     GUIStyle fpsStyle;
     const float StepDistance = .95f;
     AudioSource stepSource;
+    AudioSource ambienceSource;
+    bool ambiencePaused;
     AudioClip[] stepClips;
     int nextStep;
     float walked, idleTime;
     void Awake(){body=GetComponent<CharacterController>();}
     void Start(){
         Application.targetFrameRate=60;
+        StartAmbience();
         stepClips = new[] { Resources.Load<AudioClip>("Audio/StepWood1"), Resources.Load<AudioClip>("Audio/StepWood2") };
         stepSource = gameObject.AddComponent<AudioSource>();
         stepSource.playOnAwake = false;
@@ -37,11 +40,28 @@ public sealed class CorridorWalk : MonoBehaviour
         if(!Application.isMobilePlatform) Lock(true);
         else { Input.multiTouchEnabled=true; ring=MakeCircle(true); knob=MakeCircle(false); }
     }
+    void StartAmbience(){
+        AudioClip clip=Resources.Load<AudioClip>("Audio/CorridorAmbience");
+        if(!clip){Debug.LogWarning("Missing Audio/CorridorAmbience ambience clip.");return;}
+        ambienceSource=gameObject.AddComponent<AudioSource>();
+        ambienceSource.clip=clip;
+        ambienceSource.playOnAwake=false;
+        ambienceSource.loop=true;
+        ambienceSource.spatialBlend=0f;
+        ambienceSource.volume=.85f;
+        ambienceSource.Play();
+    }
+    void OnEnable(){if(ambienceSource && !ambiencePaused)ambienceSource.Play();}
     void Lock(bool value){Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;}
-    void OnDisable(){if(!Application.isMobilePlatform)Lock(false);ResetTouch();velocity=Vector3.zero;ResetSteps(true);}
+    void OnDisable(){if(!Application.isMobilePlatform)Lock(false);ResetTouch();velocity=Vector3.zero;ResetSteps(true);if(ambienceSource)ambienceSource.Stop();}
     void OnDestroy(){if(ring)Destroy(ring);if(knob)Destroy(knob);}
     void OnApplicationFocus(bool focused){ResetFps();if(!focused){ResetTouch();velocity=Vector3.zero;ResetSteps(true);}}
-    void OnApplicationPause(bool paused){ResetFps();if(paused){ResetTouch();velocity=Vector3.zero;ResetSteps(true);}}
+    void OnApplicationPause(bool paused){
+        ResetFps();
+        if(paused){ResetTouch();velocity=Vector3.zero;ResetSteps(true);}
+        ambiencePaused=paused;
+        if(ambienceSource && isActiveAndEnabled){if(paused)ambienceSource.Pause();else ambienceSource.UnPause();}
+    }
     void ResetFps(){fpsFrames=0;fpsElapsed=0f;fpsLabel="-- FPS";}
     void ResetTouch(){moveId=lookId=-1;move=stick=Vector2.zero;}
     float Radius(){return Mathf.Min(Screen.safeArea.height*.15f,Screen.safeArea.width*.09f);}
