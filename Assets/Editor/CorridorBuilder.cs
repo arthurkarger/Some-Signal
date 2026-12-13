@@ -10,7 +10,7 @@ using UnityEditor.SceneManagement;
 using Object = UnityEngine.Object;
 
 [InitializeOnLoad]
-public static class CorridorBuilder
+public static partial class CorridorBuilder
 {
     const string Root = "Assets/Generated";
     const string ScenePath = Root + "/Corridor.unity";
@@ -257,7 +257,19 @@ public static class CorridorBuilder
         Box(3.78f,1.3f,7.31f,5.64f,2.6f,.18f);
         Box(2.82f,1.3f,9.41f,7.56f,2.6f,.18f);
         Box(0,1.3f,-.09f,1.92f,2.6f,.18f);
-        Box(6.69f,1.3f,8.36f,.18f,2.6f,1.92f);
+        // The final wall wraps the original 88 cm door opening.
+        Box(6.675f,1.3f,7.14f,.15f,2.6f,1.56f);
+        Box(6.675f,1.3f,9.58f,.15f,2.6f,1.56f);
+        Box(6.675f,2.34f,8.36f,.15f,.48f,.88f);
+        Box(8.625f,-.10f,8.36f,4.05f,.20f,4.04f);
+        Box(8.70f,1.29f,6.26f,4,2.58f,.16f);
+        Box(8.70f,1.29f,10.46f,4,2.58f,.16f);
+        Box(10.73f,1.29f,8.36f,.16f,2.58f,4.04f);
+        Box(10.54f,1.585f,8.8f,.22f,1.6f,1.34f);
+        Box(8.49f,1.11f,6.56f,2.94f,2.22f,.40f);
+        Box(9.167f,.71f,10.025f,1.66f,1.42f,.57f);
+        Box(9.76f,.57f,8.72f,.75f,1.14f,1.84f);
+        Box(8.74f,.49f,8.55f,.54f,.98f,.55f);
         Box(-.68f,.59f,5.93f,.56f,1.18f,1.22f);
         Box(4.26f,.35f,7.517f,1.32f,.7f,.234f);
         // The casements and sill project up to 22 cm into the walkable bay.
@@ -359,6 +371,7 @@ public static class CorridorBuilder
         Probe("Gallery",new Vector3(4.21f,1.38f,8.36f),new Vector3(3.81f,1.29f,8.36f),new Vector3(5.7f,2.65f,2));
         Collision();
         Player(Grade());
+        Study();
         if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new IOException(ScenePath);
         StaticOcclusionCulling.smallestOccluder = .62f;
         StaticOcclusionCulling.smallestHole = .14f;

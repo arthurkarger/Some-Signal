@@ -1,0 +1,212 @@
+{
+  "materials": [
+    {
+      "name": "Boards",
+      "baseMap": "Boards",
+      "color": "e1e7eb",
+      "metal": 0,
+      "rough": 0.89,
+      "strength": 0.58,
+      "emission": 0
+    },
+    {
+      "name": "Trim",
+      "baseMap": "Lime",
+      "color": "e7e3d8",
+      "metal": 0,
+      "rough": 0.57,
+      "strength": 0.31,
+      "emission": 0
+    },
+    {
+      "name": "Stucco",
+      "baseMap": "Lime",
+      "color": "f5eddc",
+      "metal": 0,
+      "rough": 0.82,
+      "strength": 0.32,
+      "emission": 0
+    },
+    {
+      "name": "Lime",
+      "baseMap": "Lime",
+      "color": "ccd0c8",
+      "metal": 0,
+      "rough": 0.75,
+      "strength": 0.26,
+      "emission": 0
+    },
+    {
+      "name": "Damask",
+      "baseMap": "Lime",
+      "color": "c1c9c3",
+      "metal": 0,
+      "rough": 0.68,
+      "strength": 0.22,
+      "emission": 0
+    },
+    {
+      "name": "Walnut",
+      "baseMap": "Walnut",
+      "color": "efdec9",
+      "metal": 0,
+      "rough": 0.77,
+      "strength": 0.47,
+      "emission": 0
+    },
+    {
+      "name": "Oak",
+      "baseMap": "Walnut",
+      "color": "a28f7e",
+      "metal": 0,
+      "rough": 0.8,
+      "strength": 0.41,
+      "emission": 0
+    },
+    {
+      "name": "Ink",
+      "baseMap": "Patina",
+      "color": "2a2520",
+      "metal": 0.18,
+      "rough": 0.68,
+      "strength": 0.2,
+      "emission": 0
+    },
+    {
+      "name": "Brass",
+      "baseMap": "Alloy",
+      "color": "ffd894",
+      "metal": 0.91,
+      "rough": 0.85,
+      "strength": 0.54,
+      "emission": 0
+    },
+    {
+      "name": "Bronze",
+      "baseMap": "Alloy",
+      "color": "7e6856",
+      "metal": 0.82,
+      "rough": 1.12,
+      "strength": 0.67,
+      "emission": 0
+    },
+    {
+      "name": "Silk",
+      "baseMap": "Lime",
+      "color": "fff2d1",
+      "metal": 0,
+      "rough": 0.47,
+      "strength": 0.19,
+      "emission": 5
+    },
+    {
+      "name": "Flap",
+      "baseMap": "Lime",
+      "color": "d8c5a8",
+      "metal": 0,
+      "rough": 0.89,
+      "strength": 0.21,
+      "emission": 0
+    },
+    {
+      "name": "Porcelain",
+      "baseMap": "Lime",
+      "color": "b2c2bf",
+      "metal": 0,
+      "rough": 0.25,
+      "strength": 0.09,
+      "emission": 0
+    },
+    {
+      "name": "Jade",
+      "baseMap": "Patina",
+      "color": "537972",
+      "metal": 0.1,
+      "rough": 0.48,
+      "strength": 0.13,
+      "emission": 0
+    },
+    {
+      "name": "Paper",
+      "baseMap": "Lime",
+      "color": "f7dfbb",
+      "metal": 0,
+      "rough": 0.93,
+      "strength": 0.18,
+      "emission": 0
+    },
+    {
+      "name": "Prints",
+      "baseMap": "Prints",
+      "color": "dddddd",
+      "metal": 0,
+      "rough": 0.22,
+      "strength": 0,
+      "emission": 0
+    },
+    {
+      "name": "Night",
+      "baseMap": "Prints",
+      "color": "8092ac",
+      "metal": 0.17,
+      "rough": 0.14,
+      "strength": 0,
+      "emission": 0.28
+    },
+    {
+      "name": "Dial",
+      "baseMap": "Dial",
+      "color": "ffe9c0",
+      "metal": 0.05,
+      "rough": 0.38,
+      "strength": 0,
+      "emission": 0.22
+    },
+    {
+      "name": "Linen",
+      "baseMap": "Linen",
+      "color": "e3d9c1",
+      "metal": 0,
+      "rough": 1.05,
+      "strength": 0.36,
+      "emission": 0
+    },
+    {
+      "name": "Grille",
+      "baseMap": "Grille",
+      "color": "e1c393",
+      "metal": 0.25,
+      "rough": 0.88,
+      "strength": 0.84,
+      "emission": 0
+    },
+    {
+      "name": "Indigo",
+      "baseMap": "Linen",
+      "color": "455365",
+      "metal": 0,
+      "rough": 1,
+      "strength": 0.42,
+      "emission": 0
+    },
+    {
+      "name": "Wine",
+      "baseMap": "Patina",
+      "color": "792f23",
+      "metal": 0,
+      "rough": 0.85,
+      "strength": 0.27,
+      "emission": 0
+    },
+    {
+      "name": "Copy",
+      "baseMap": "Copy",
+      "color": "fffaf0",
+      "metal": 0,
+      "rough": 0.84,
+      "strength": 0,
+      "emission": 0
+    }
+  ],
+  "triangles": 55198
+}

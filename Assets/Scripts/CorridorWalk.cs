@@ -4,6 +4,10 @@ using UnityEngine;
 public sealed class CorridorWalk : MonoBehaviour
 {
     public Transform view;
+    public StudyDoor study;
+    Vector2 tapStart;
+    float tapTime;
+    bool tap;
     public float speed=1.60f, mouseSensitivity=2.1f;
     [Range(60,240)] public float touchSensitivity=150f;
     [Range(0,.3f)] public float joystickDeadZone=.10f;
@@ -108,8 +112,11 @@ public sealed class CorridorWalk : MonoBehaviour
     void UpdateAmbience(){
         if(!windowSource || ambiencePaused)return;
         Vector3 listener=view?view.position:transform.position;
+        float inside = study ? study.Interior : 0;
+        if (ambienceSource) ambienceSource.volume = InteriorVolume * Mathf.Lerp(1,.54f,inside);
         float distance=Vector3.Distance(listener,windowSource.transform.position);
         float proximity=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(WindowNear,WindowFar,distance));
+        if (study) proximity *= Mathf.Lerp(1,study.Transmission,inside);
         float fade=1f-Mathf.Exp(-Time.unscaledDeltaTime/ .35f);
         windowSource.volume=Mathf.Lerp(windowSource.volume,WindowVolume*proximity,fade);
         if(proximity==0f && windowSource.volume<.0001f)windowSource.volume=0f;
@@ -173,6 +180,8 @@ public sealed class CorridorWalk : MonoBehaviour
                 UpdateAmbience();
                 return;
             }
+            if (study && (Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0)))
+                study.Interact(new Ray(view.position,view.forward));
             look=new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*mouseSensitivity;
             direction=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
         }
@@ -264,7 +273,13 @@ public sealed class CorridorWalk : MonoBehaviour
             Touch t=Input.GetTouch(i);
             if(t.phase!=TouchPhase.Ended && t.phase!=TouchPhase.Canceled)continue;
             if(t.fingerId==moveId){moveId=-1;moveOrigin=Vector2.zero;}
-            if(t.fingerId==lookId)lookId=-1;
+            if(t.fingerId==lookId){
+                if (study && tap && t.phase==TouchPhase.Ended && Time.unscaledTime-tapTime < .32f &&
+                    (t.position-tapStart).magnitude < safe.height*.019f)
+                    study.Interact(lens.ScreenPointToRay(t.position));
+                lookId=-1;
+                tap=false;
+            }
         }
         for(int i=0;i<Input.touchCount;i++){
             Touch t=Input.GetTouch(i);
@@ -276,6 +291,9 @@ public sealed class CorridorWalk : MonoBehaviour
                     moveOrigin=t.position;
                 }else if(t.position.x>=split && lookId<0){
                     lookId=t.fingerId;
+                    tap=true;
+                    tapStart=t.position;
+                    tapTime=Time.unscaledTime;
                 }
             }
             if(t.fingerId==moveId){
@@ -294,6 +312,7 @@ public sealed class CorridorWalk : MonoBehaviour
                     direction=stick/m*Mathf.InverseLerp(joystickDeadZone,1f,m);
             }else if(t.fingerId==lookId){
                 hasLook=true;
+                if ((t.position-tapStart).magnitude >= safe.height*.019f) tap=false;
                 if(t.phase==TouchPhase.Moved)
                     look=t.deltaPosition*(touchSensitivity/Mathf.Max(1f,safe.height));
             }

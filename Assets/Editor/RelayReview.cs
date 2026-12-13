@@ -66,6 +66,16 @@ static class RelayReview
                 Debug.Log($"Relay review {name} EV {color.postExposure.value:F2} planar {Shader.GetGlobalFloat("_RelayValid")}");
             }
             Still("Entry",new Vector3(0,1.64f,1),new Vector3(0,1.64f,6));
+            Still("StudyClosed",new Vector3(5.13f,1.64f,8.36f),new Vector3(6.6f,1.21f,8.36f));
+            var door = Object.FindFirstObjectByType<StudyDoor>();
+            StudyReview.Check(door);
+            Still("StudyOpen",new Vector3(5.13f,1.64f,8.36f),new Vector3(6.6f,1.21f,8.36f));
+            Still("Study",new Vector3(6.92f,1.61f,8.37f),new Vector3(9.76f,1.23f,8.58f));
+            Still("Receiver",new Vector3(8.48f,1.61f,9.01f),new Vector3(9.02f,1.35f,10));
+            Still("OfficeDesk",new Vector3(9.04f,1.61f,7.77f),new Vector3(9.78f,.91f,8.58f));
+            Still("Stacks",new Vector3(8.21f,1.61f,8.43f),new Vector3(8.78f,1.26f,6.56f));
+            StudyReview.Close(door);
+            Still("Return",new Vector3(8.03f,1.61f,8.36f),new Vector3(6.61f,1.22f,8.36f));
             // Same projection as the preceding release, for paired measurements.
             camera.fieldOfView = 68f;
             Still("Entry68",new Vector3(0,1.64f,1),new Vector3(0,1.64f,6));
