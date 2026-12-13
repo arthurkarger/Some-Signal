@@ -20,8 +20,11 @@ public sealed class CorridorWalk : MonoBehaviour
     GUIStyle fpsStyle;
     const float StepDistance = .95f;
     AudioSource stepSource;
-    AudioSource ambienceSource;
+    AudioSource ambienceSource, windowSource;
+    AudioLowPassFilter windowFilter;
     bool ambiencePaused;
+    const float WindowNear = .85f, WindowFar = 4.5f;
+    const float InteriorVolume = .45f, WindowVolume = 1f;
     AudioClip[] stepClips;
     int nextStep;
     float walked, idleTime;
@@ -41,26 +44,77 @@ public sealed class CorridorWalk : MonoBehaviour
         else { Input.multiTouchEnabled=true; ring=MakeCircle(true); knob=MakeCircle(false); }
     }
     void StartAmbience(){
-        AudioClip clip=Resources.Load<AudioClip>("Audio/CorridorAmbience");
-        if(!clip){Debug.LogWarning("Missing Audio/CorridorAmbience ambience clip.");return;}
-        ambienceSource=gameObject.AddComponent<AudioSource>();
-        ambienceSource.clip=clip;
-        ambienceSource.playOnAwake=false;
-        ambienceSource.loop=true;
-        ambienceSource.spatialBlend=0f;
-        ambienceSource.volume=.85f;
-        ambienceSource.Play();
+        // The new indoor recording is global; the previous recording belongs to the window only.
+        AudioClip interior=Resources.Load<AudioClip>("Audio/InteriorAmbience");
+        if(interior){
+            ambienceSource=gameObject.AddComponent<AudioSource>();
+            ConfigureLoop(ambienceSource,interior,0f,InteriorVolume);
+        }else Debug.LogWarning("Missing Audio/InteriorAmbience clip.");
+        AudioClip exterior=Resources.Load<AudioClip>("Audio/CorridorAmbience");
+        if(!exterior){Debug.LogWarning("Missing Audio/CorridorAmbience window clip.");return;}
+        var emitter=new GameObject("Window ambience (localized)");
+        // Interior-facing side of the verified Window_Bay mesh in the relay house.
+        emitter.transform.position=new Vector3(0f,1.595f,9.05f);
+        var pane=GameObject.Find("Window_Bay_Night");
+        if(pane){
+            var mesh=pane.GetComponent<Renderer>();
+            if(mesh)emitter.transform.position=mesh.bounds.center+Vector3.back*.46f;
+        }
+        windowSource=emitter.AddComponent<AudioSource>();
+        windowSource.rolloffMode=AudioRolloffMode.Custom;
+        windowSource.minDistance=WindowNear;
+        windowSource.maxDistance=WindowFar;
+        // Distance envelope is calculated once below; do not attenuate it twice.
+        windowSource.SetCustomCurve(AudioSourceCurveType.CustomRolloff,AnimationCurve.Linear(0f,1f,1f,1f));
+        windowSource.dopplerLevel=0f;
+        windowSource.spread=55f;
+        windowFilter=emitter.AddComponent<AudioLowPassFilter>();
+        windowFilter.cutoffFrequency=650f;
+        windowFilter.lowpassResonanceQ=1f;
+        ConfigureLoop(windowSource,exterior,1f,0f);
     }
-    void OnEnable(){if(ambienceSource && !ambiencePaused)ambienceSource.Play();}
+    void ConfigureLoop(AudioSource source,AudioClip clip,float spatial,float volume){
+        source.clip=clip;
+        source.playOnAwake=false;
+        source.loop=true;
+        source.spatialBlend=spatial;
+        source.volume=volume;
+        if(!ambiencePaused)source.Play();
+    }
+    void UpdateAmbience(){
+        if(!windowSource || ambiencePaused)return;
+        Vector3 listener=view?view.position:transform.position;
+        float distance=Vector3.Distance(listener,windowSource.transform.position);
+        float proximity=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(WindowNear,WindowFar,distance));
+        float fade=1f-Mathf.Exp(-Time.unscaledDeltaTime/ .35f);
+        windowSource.volume=Mathf.Lerp(windowSource.volume,WindowVolume*proximity,fade);
+        if(proximity==0f && windowSource.volume<.0001f)windowSource.volume=0f;
+        if(windowFilter){
+            float cutoff=Mathf.Lerp(650f,6500f,proximity);
+            windowFilter.cutoffFrequency=Mathf.Lerp(windowFilter.cutoffFrequency,cutoff,fade);
+        }
+    }
+    void OnEnable(){
+        if(ambiencePaused)return;
+        if(ambienceSource)ambienceSource.Play();
+        if(windowSource)windowSource.Play();
+    }
     void Lock(bool value){Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;}
-    void OnDisable(){if(!Application.isMobilePlatform)Lock(false);ResetTouch();velocity=Vector3.zero;ResetSteps(true);if(ambienceSource)ambienceSource.Stop();}
-    void OnDestroy(){if(ring)Destroy(ring);if(knob)Destroy(knob);}
+    void OnDisable(){if(!Application.isMobilePlatform)Lock(false);ResetTouch();velocity=Vector3.zero;ResetSteps(true);if(ambienceSource)ambienceSource.Stop();if(windowSource){windowSource.Stop();windowSource.volume=0f;}}
+    void OnDestroy(){if(ring)Destroy(ring);if(knob)Destroy(knob);if(windowSource)Destroy(windowSource.gameObject);}
     void OnApplicationFocus(bool focused){ResetFps();if(!focused){ResetTouch();velocity=Vector3.zero;ResetSteps(true);}}
     void OnApplicationPause(bool paused){
         ResetFps();
         if(paused){ResetTouch();velocity=Vector3.zero;ResetSteps(true);}
         ambiencePaused=paused;
-        if(ambienceSource && isActiveAndEnabled){if(paused)ambienceSource.Pause();else ambienceSource.UnPause();}
+        if(isActiveAndEnabled){
+            PauseAmbience(ambienceSource,paused);
+            PauseAmbience(windowSource,paused);
+        }
+    }
+    static void PauseAmbience(AudioSource source,bool paused){
+        if(!source)return;
+        if(paused)source.Pause();else source.UnPause();
     }
     void ResetFps(){fpsFrames=0;fpsElapsed=0f;fpsLabel="-- FPS";}
     void ResetTouch(){moveId=lookId=-1;move=stick=Vector2.zero;}
@@ -82,6 +136,7 @@ public sealed class CorridorWalk : MonoBehaviour
         tex.SetPixels32(pixels);tex.wrapMode=TextureWrapMode.Clamp;tex.filterMode=FilterMode.Bilinear;tex.Apply(false,true);return tex;
     }
     void Update(){
+        UpdateAmbience();
         // Count rendered game frames, independent of timeScale and input state.
         fpsElapsed += Time.unscaledDeltaTime;
         fpsFrames++;
