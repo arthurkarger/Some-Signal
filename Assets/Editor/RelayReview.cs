@@ -35,6 +35,7 @@ static class RelayReview
         profile.TryGet<ColorAdjustments>(out var color);
         float exposure = color.postExposure.value;
         var circuit = optics.circuit;
+        float savedRoomPower=circuit.roomPower;
         var saved = new float[6];
         for (int k=0;k<6;k++) saved[k]=circuit.GetLevel((RelayCircuit.Lamp)k);
         bool post = data.renderPostProcessing;
@@ -136,6 +137,8 @@ static class RelayReview
             circuit.SetLevel(RelayCircuit.Lamp.Entry,0);
             Still("EntryOff",eye0,aim);
             for (int k=0;k<5;k++) circuit.SetLevel((RelayCircuit.Lamp)k,0);
+            circuit.roomPower=0;
+            circuit.Apply(); // Invalidate the floor reflection before the isolated captures.
             Still("WindowOnly",eye0,aim);
             circuit.SetLevel(RelayCircuit.Lamp.Night,0);
             Still("AllOff",eye0,aim);
@@ -144,7 +147,9 @@ static class RelayReview
         finally
         {
             Shader.SetGlobalFloat("_RelayDebug",0);
+            circuit.roomPower=savedRoomPower;
             for (int k=0;k<6;k++) circuit.SetLevel((RelayCircuit.Lamp)k,saved[k]);
+            circuit.Apply();
             data.renderPostProcessing=post;
             color.postExposure.value = exposure;
             camera.transform.SetPositionAndRotation(pos,rot);

@@ -31,17 +31,18 @@ Shader "Some Signal/RX47"
                 o.uv=uv;
                 return o;
             }
+            float _RelayRoomPower;
             half4 Frag(Varyings i):SV_Target
             {
                 half3 ink=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
                 if(i.uv.y<.21875)
-                    return half4(ink*(i.uv.x>.60 ? .82h : .37h),1);
+                    return half4(ink*_RelayRoomPower*(i.uv.x>.60 ? .82h : .37h),1);
                 float3 eye=GetWorldSpaceNormalizeViewDir(i.world);
                 half3 reflected=SAMPLE_TEXTURECUBE_LOD(_Probe,sampler_Probe,reflect(-eye,float3(0,0,-1)),2.2).rgb;
                 half fresnel=.038h+.34h*pow(1-saturate(-eye.z),5);
                 half ends=abs(2*i.uv.x-1);
-                half3 light=half3(.155,.17,.15)+_Lamp*(.85h+.45h*ends*ends)*half3(1,.78,.45);
-                return half4(ink*light+reflected*fresnel,1);
+                half3 light=half3(.155,.17,.15)*_RelayRoomPower+_Lamp*(.85h+.45h*ends*ends)*half3(1,.78,.45);
+                return half4(ink*light+reflected*fresnel*_RelayRoomPower,1);
             }
             ENDHLSL
         }

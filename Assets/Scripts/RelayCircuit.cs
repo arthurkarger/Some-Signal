@@ -35,6 +35,10 @@ public sealed class RelayCircuit : MonoBehaviour
     [Range(0,1)] public float indirect = 1;
     public Field Data { get; private set; }
     public int Revision { get; private set; }
+    // The study and bath have independent, single-bake irradiance and HDR probes.
+    // Their supply is separate from the six corridor sources.
+    [Range(0,1)] public float roomPower = 1;
+    float lastRoomPower;
     public bool FullPower { get; private set; }
 
     const int Count = 6;
@@ -97,7 +101,9 @@ public sealed class RelayCircuit : MonoBehaviour
 
     public void Apply()
     {
-        if (Data==null || (!dirty && lastDirect==direct && lastIndirect==indirect)) return;
+        if (Data==null || (!dirty && lastDirect==direct && lastIndirect==indirect && lastRoomPower==roomPower)) return;
+        lastRoomPower=roomPower;
+        Shader.SetGlobalFloat("_RelayRoomPower",Mathf.Clamp01(roomPower));
         FullPower=true;
         for (int k=0;k<Count;k++)
         {
