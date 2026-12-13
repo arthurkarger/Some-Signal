@@ -9,6 +9,34 @@ using Object = UnityEngine.Object;
 
 public static partial class CorridorBuilder
 {
+    // The stationary door used to hide the room behind a full-height black card.
+    // After removing it, the 2.115 m casing exposed the lit reverse jamb above
+    // the 2.095 m leaf. Extend the existing bevel into a fixed door stop on the
+    // corridor side, 1 mm clear of the closed leaf. Preserve both baked UV sets.
+    static void FitHeadStop(MeshRenderer trim,string tag,float x,float z)
+    {
+        var filter=trim.GetComponent<MeshFilter>();
+        var mesh=Object.Instantiate(filter.sharedMesh);
+        var vertices=mesh.vertices;
+        int adjusted=0;
+        for (int i=0;i<vertices.Length;i++)
+        {
+            var p=trim.transform.TransformPoint(vertices[i]);
+            // The lower bevel of the head projects past the two vertical casings.
+            if (p.y<2.11f || p.y>2.13f || Mathf.Abs(p.z-z)<.54f) continue;
+            p.y-=.034f;
+            p.x=Mathf.Min(p.x,x-.031f);
+            vertices[i]=trim.transform.InverseTransformPoint(p);
+            adjusted++;
+        }
+        if (adjusted==0) throw new InvalidDataException("Missing head casing on "+trim.name);
+        mesh.vertices=vertices;
+        mesh.RecalculateBounds();
+        mesh.name=tag+"HeadStop";
+        AssetDatabase.CreateAsset(mesh,Root+"/"+mesh.name+".asset");
+        filter.sharedMesh=mesh;
+    }
+
     // The original FBX combines the moving parts with the jamb by finish.
     // Keep every face's imported tangents and both UV sets, including the
     // original lightmap charts. Discard just the flat black occluder.
@@ -18,7 +46,12 @@ public static partial class CorridorBuilder
         {
             if (!r.name.StartsWith("Door_"+tag+"_",StringComparison.Ordinal)) continue;
             string finish = r.name.Split('_').Last();
-            if (finish=="Trim" || finish=="Stucco") continue;
+            if (finish=="Trim")
+            {
+                FitHeadStop(r,tag,x,z);
+                continue;
+            }
+            if (finish=="Stucco") continue;
             var mesh = r.GetComponent<MeshFilter>().sharedMesh;
             var points = mesh.vertices.Select(p=>r.transform.TransformPoint(p)).ToArray();
             var triangles = mesh.triangles;
