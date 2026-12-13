@@ -40,13 +40,17 @@ def surface(name, asset, size):
     if name == "Lime":
         # Keep the measured fine plaster relief under a low-contrast coat of emulsion.
         coat = scan("white_stucco", "Diffuse", "2k")
-        base = coat * 0.49 + base * 0.51
-        n[:, :, :2] = 127.5 + (n[:, :, :2] - 127.5) * 0.45
-        mask[:, :, 0] = 0.43 * mask[:, :, 0] + 145
+        import cv2
+
+        scan_mix = coat * 0.49 + base * 0.51
+        # A roller coat fills the small pits, preserving the larger plaster undulations.
+        base = 0.18 * scan_mix + 0.82 * cv2.GaussianBlur(scan_mix, (0, 0), 3.2)
+        n[:, :, :2] = 127.5 + (n[:, :, :2] - 127.5) * 0.30
+        mask[:, :, 0] = 0.23 * mask[:, :, 0] + 196
         mask[:, :, 1] = 0.64 * mask[:, :, 1] + 30
     if name == "Boards":
         # A less saturated oiled finish. Preserve plank boundaries in every channel.
-        base = base * 0.59 + base.mean(axis=2, keepdims=True) * 0.41
+        base = base * 0.36 + base.mean(axis=2, keepdims=True) * 0.64 + 9
         mask[:, :, 1] = mask[:, :, 1] * 0.82 + 14
         mask[:, :, 0] = mask[:, :, 0] * 0.69 + 79
     if name == "Walnut":
@@ -127,3 +131,53 @@ for i, place in enumerate(["GELO", "NORTE", "COSTA", "VALE", "PORTO", "SERRA", "
 label(372, 98, "S  I  N  A  L    /    R X   4 7", 19)
 d.line((644, 1, 644, 97), fill="#ed5834", width=6)
 dial.save(out / "Dial_Base.jpg", quality=98)
+
+
+# Separate the yarn from the charcoal dye on the Fabric030 scan.
+archive = fetch("https://ambientcg.com/get?file=Fabric030_1K-JPG.zip", raw / "Fabric030.zip")
+assert (
+    hashlib.sha256(archive.read_bytes()).hexdigest()
+    == "82d4d00ccf901cf4707c5489005945ab8574933fc60437e26c6737f0436699e0"
+)
+with ZipFile(archive) as z:
+
+    def cloth(k):
+        with z.open("Fabric030_1K-JPG_" + k + ".jpg") as f:
+            return np.asarray(Image.open(f).convert("RGB"), dtype=np.float32)
+
+    linen = cloth("Color")
+    linen += 186 - linen.mean()
+    mask = np.dstack(
+        [cloth("NormalGL")[:, :, :2], cloth("AmbientOcclusion")[:, :, 0], cloth("Roughness")[:, :, 0]]
+    )
+    save("Linen", linen, np.rint(mask / 3) * 3)
+
+# Screen-printed enamel clock. Hands, pins, bezel and case are modelled separately.
+from math import sin, cos, pi
+
+clock = Image.open(out / "Lime_Base.jpg").resize((1024, 1024)).convert("L")
+clock = ImageOps.colorize(clock, "#8a7351", "#fff6df")
+draw = ImageDraw.Draw(clock)
+
+
+def radial(angle, r):
+    return 512 + sin(angle) * r, 512 - cos(angle) * r
+
+
+for r in (344, 461, 467):
+    draw.ellipse((512 - r, 512 - r, 512 + r, 512 + r), outline="#614c36", width=2)
+for i in range(60):
+    a = i * pi / 30
+    draw.line([radial(a, 450), radial(a, 411 if i % 5 else 392)], fill="#292522", width=4 if i % 5 else 13)
+    if i % 5 == 0:
+        draw.text(
+            radial(a, 304),
+            str(i // 5 or 12),
+            font=ImageFont.truetype("DejaVuSerif.ttf", 95),
+            fill="#292522",
+            anchor="mm",
+        )
+draw.text(
+    (512, 385), "S E R R A", font=ImageFont.truetype("DejaVuSerif.ttf", 32), fill="#614c36", anchor="mm"
+)
+clock.save(out / "Clock_Base.jpg", quality=96)

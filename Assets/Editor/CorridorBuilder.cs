@@ -47,7 +47,7 @@ public static class CorridorBuilder
     static void FirstImport()
     {
         if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if ((!File.Exists(ScenePath) || !File.Exists(Root + "/Relay_Emerald.mat")) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
+        if ((!File.Exists(ScenePath) || !File.Exists(Root + "/Relay_Linen.mat")) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
             Generate();
     }
 
@@ -119,15 +119,15 @@ public static class CorridorBuilder
         volume.sharedProfile = profile;
         Effect<Tonemapping>(profile).mode.Override(TonemappingMode.ACES);
         var color = Effect<ColorAdjustments>(profile);
-        color.postExposure.Override(.38f);
-        color.saturation.Override(-12f);
+        color.postExposure.Override(.49f);
+        color.saturation.Override(-13f);
         color.contrast.Override(-7f);
         var grain = Effect<FilmGrain>(profile);
         grain.type.Override(FilmGrainLookup.Thin1);
-        grain.intensity.Override(.045f);
+        grain.intensity.Override(.032f);
         grain.response.Override(.8f);
         var bloom = Effect<Bloom>(profile);
-        bloom.intensity.Override(.105f);
+        bloom.intensity.Override(.123f);
         bloom.threshold.Override(1.03f);
         bloom.scatter.Override(.54f);
         return volume;
@@ -139,6 +139,9 @@ public static class CorridorBuilder
         if (ShaderUtil.ShaderHasError(shader))
             throw new InvalidDataException(string.Join("\n", ShaderUtil.GetShaderMessages(shader).Select(e => e.message)));
         var map = Load<Texture2D>(Art + "Lighting/Transport.png");
+        var field = Load<Texture2D>(Art + "Lighting/Direction.png");
+        if (map.width != 4096 || map.height != 4096 || field.width != 1024 || field.height != 1024)
+            throw new InvalidDataException("Incorrect lightmap resolution");
         var result = new Dictionary<string, Material>();
         foreach (var f in spec.materials)
         {
@@ -150,6 +153,7 @@ public static class CorridorBuilder
             mat.SetTexture("_BaseMap", Load<Texture2D>(source + "_Base.jpg"));
             mat.SetTexture("_Surface", f.strength > 0 ? Load<Texture2D>(source + "_Surface.png") : null);
             mat.SetTexture("_Transport", map);
+            mat.SetTexture("_Direction", field);
             mat.SetColor("_Tint", color);
             mat.SetTexture("_Residue", Load<Texture2D>(Art + "Surfaces/Damask_Base.jpg"));
             mat.SetFloat("_Floor", f.name == "Boards" ? 1 : 0);
@@ -158,8 +162,10 @@ public static class CorridorBuilder
             mat.SetFloat("_Rough", f.rough);
             mat.SetFloat("_Strength", f.strength);
             mat.SetFloat("_Glow", f.emission);
+            mat.SetFloat("_Cloth", f.name == "Linen" ? 1 : 0);
+            mat.SetFloat("_Glass", f.name == "Night" ? 1 : 0);
             mat.SetFloat("_Wear", f.name == "Lime" || f.name == "Damask" ? 1f : 0f);
-            mat.SetFloat("_Cull", (float)(f.name == "Leaf" ? CullMode.Off : CullMode.Back));
+            mat.SetFloat("_Cull", (float)(f.name == "Leaf" || f.name == "Linen" ? CullMode.Off : CullMode.Back));
             result.Add(f.name, mat);
         }
         return result;
@@ -264,7 +270,7 @@ public static class CorridorBuilder
         cam.transform.SetParent(player.transform, false);
         cam.transform.localPosition = new Vector3(0,1.64f,0);
         var camera = cam.AddComponent<Camera>();
-        camera.fieldOfView = 68;
+        camera.fieldOfView = 59;
         camera.nearClipPlane = .05f;
         camera.farClipPlane = 35;
         camera.clearFlags = CameraClearFlags.SolidColor;

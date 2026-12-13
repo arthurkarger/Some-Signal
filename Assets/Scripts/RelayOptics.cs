@@ -67,8 +67,8 @@ public sealed class RelayOptics : MonoBehaviour
             sum += Mathf.Max(.004f,Vector3.Dot(s.dc+.58f*incident,Luma))*w;
             weights += w;
         }
-        if (weights == 0) return .36f;
-        return Mathf.Clamp(.38f+.29f*Mathf.Log(.078f/(sum/weights),2),.08f,.77f);
+        if (weights == 0) return .49f;
+        return Mathf.Clamp(.49f+.27f*Mathf.Log(.078f/(sum/weights),2),.22f,.89f);
     }
 
     public void UpdateReflection(Camera source)

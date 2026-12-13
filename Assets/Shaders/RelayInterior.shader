@@ -5,6 +5,7 @@ Shader "Some Signal/Relay Interior"
         [NoScaleOffset] _BaseMap("Albedo",2D)="white"{}
         [NoScaleOffset] _Surface("Normal XY / AO / Roughness",2D)="white"{}
         [NoScaleOffset] _Transport("Cycles diffuse UV2",2D)="black"{}
+        [NoScaleOffset] _Direction("Incident direction / contact visibility",2D)="gray"{}
         _Tint("Tint",Color)=(1,1,1,1)
         _Rough("Roughness scale", Float)=1
         _Metal("Metalness", Float)=0
@@ -13,6 +14,8 @@ Shader "Some Signal/Relay Interior"
         [NoScaleOffset] _Residue("Dust / staining",2D)="gray"{}
         _Floor("Varnished floor",Float)=0
         _Wear("Wall weathering",Float)=0
+        _Glass("Cold window",Float)=0
+        _Cloth("Linen",Float)=0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Culling",Float)=2
     }
     SubShader
@@ -36,11 +39,12 @@ Shader "Some Signal/Relay Interior"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
-                half _Rough, _Metal, _Strength, _Glow, _Wear, _Cull, _Floor;
+                half _Rough, _Metal, _Strength, _Glow, _Wear, _Cull, _Floor, _Glass, _Cloth;
             CBUFFER_END
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_Surface); SAMPLER(sampler_Surface);
             TEXTURE2D(_Transport); SAMPLER(sampler_Transport);
+            TEXTURE2D(_Direction); SAMPLER(sampler_Direction);
 
             TEXTURE2D(_Residue); SAMPLER(sampler_Residue);
             TEXTURE2D(_RelayMirror); SAMPLER(sampler_RelayMirror);
@@ -75,15 +79,44 @@ Shader "Some Signal/Relay Interior"
                 o.t = half4(TransformObjectToWorldDir(v.tangent.xyz),v.tangent.w*GetOddNegativeScale());
                 return o;
             }
-            // Finite source approximation to the wall fixture's highlight. Only the
-            // glossy lobe is evaluated here. Cycles already integrated diffuse light.
-            half3 Fixture(float3 delta, half3 n, half3 eye, half rough, half3 f0, half3 energy)
+            // Compact scattering volumes around the opal diffusers. Integrate
+            // (1 - r^2)^2 along just the visible segment, ending at the opaque
+            // fragment. Each volume fits within one leg of the hall. No ray marching.
+            float RelayKernel(float x, float q)
             {
-                float d2 = max(dot(delta,delta),.017);
-                half3 l = delta*rsqrt(d2);
+                float xx = x*x;
+                return x * (q*q + xx * (.2*xx - .66666667*q));
+            }
+            float RelayScatter(float3 source, float radius, float3 ray, float distanceToSurface)
+            {
+                float3 offset = source - GetCameraPositionWS();
+                float t = dot(offset,ray);
+                float3 lateral = (offset-t*ray)/radius;
+                float q = saturate(1-dot(lateral,lateral));
+                float limit = sqrt(q);
+                float2 ends = clamp((float2(0,distanceToSurface)-t)/radius,-limit,limit);
+                return RelayKernel(ends.y,q)-RelayKernel(ends.x,q);
+            }
+            half3 RelayAir(float3 world)
+            {
+                float3 ray = world - GetCameraPositionWS();
+                float len = max(.001,length(ray));
+                ray /= len;
+                float pale = RelayScatter(float3(-.725,2.08,2.65),.69,ray,len)
+                            + .81*RelayScatter(float3(3.49,2.08,9.085),.63,ray,len);
+                float warm = .52*RelayScatter(float3(-.725,2.08,6.87),.51,ray,len)
+                            + RelayScatter(float3(0,2.318,8.41),.62,ray,len);
+                return half3(.034,.031,.028)*pale + half3(.029,.024,.017)*warm;
+            }
+            // GGX under the first moment of visible sources. The moment shortens
+            // when a source is occluded or several directions cancel each other.
+            half3 Fixture(half3 moment, half3 n, half3 eye, half rough, half3 f0, half3 energy)
+            {
+                float power = dot(moment,moment);
+                half3 l = moment*rsqrt(max(.0004,power));
                 half3 h = SafeNormalize(l+eye);
                 float nh = saturate(dot(n,h));
-                float a2 = max(.003,rough*rough*rough*rough + .011/d2);
+                float a2 = max(.003,rough*rough*rough*rough + .009*saturate(dot(energy,half3(.35,.65,.25))));
                 float denom = nh*nh*(a2-1)+1;
                 float d = a2/(PI*denom*denom);
                 half nl = saturate(dot(n,l));
@@ -91,7 +124,7 @@ Shader "Some Signal/Relay Interior"
                 half k = .5h*rough*rough;
                 half vis = nl/max(.04h,4*lerp(nl,1.h,k)*lerp(nv,1.h,k));
                 half3 f = f0 + (1-f0)*Pow4(1-saturate(dot(h,eye)));
-                return f * min(8.0,d*vis) * min(energy*1.8h,half3(1,.87,.72)*.62/d2);
+                return f * min(8.0,d*vis) * min(energy*1.64h,1.5h) * saturate(1.26*power);
             }
             half4 Frag(Varyings i) : SV_Target
             {
@@ -106,7 +139,15 @@ Shader "Some Signal/Relay Interior"
                 half3 dx = ddx(n), dy = ddy(n);
                 rough = sqrt(saturate(rough*rough+min(.12h,.18h*(dot(dx,dx)+dot(dy,dy)))));
                 half3 energy = SAMPLE_TEXTURE2D(_Transport,sampler_Transport,i.uv.zw).rgb;
-                energy = 4*energy*energy;
+                half4 field = SAMPLE_TEXTURE2D(_Direction,sampler_Direction,i.uv.zw);
+                half3 moment = field.rgb*2-1;
+                half3 geo = SafeNormalize(i.n);
+                // Reorient only the normal-map residual. Preserve the Cycles result
+                // on flat surfaces and clamp the correction at grazing angles.
+                half correction = dot(moment,n-geo)/(.34h+saturate(dot(moment,geo)));
+                energy = 4*energy*energy*clamp(1+correction,.62h,1.42h);
+                half contact = saturate(field.a);
+                energy *= lerp(.84h,1.h,contact);
                 float3 p = i.world;
                 half stain = SAMPLE_TEXTURE2D(_Residue,sampler_Residue,float2(p.x+p.z,p.y+.36*p.x)*float2(.34,.51)).g;
                 UNITY_BRANCH if (_Wear > 0)
@@ -117,42 +158,53 @@ Shader "Some Signal/Relay Interior"
                     baseColor *= 1-damp*half3(.43,.45,.55);
                     rough = saturate(rough+.19h*damp);
                 }
+                UNITY_BRANCH if (_Glass > 0)
+                {
+                    // Residual condensation along cold glazing edges, preserving
+                    // clear reflections in the middle of the two window sashes.
+                    float2 frame = abs((p.xy-float2(0,1.595))/float2(.451,.688));
+                    half film = smoothstep(.55h,1.02h,max(frame.x,frame.y)+.38h*(stain-.16h));
+                    rough += film*(.13h+.44h*stain);
+                    baseColor += film*half3(.006,.009,.012);
+                }
                 half3 reflected = GlossyEnvironmentReflection(reflect(-eye,n),i.world,rough,ao,GetNormalizedScreenSpaceUV(i.pos));
                 UNITY_BRANCH if (_Floor > 0)
                 {
                     // More polish along the worn route and dust close to the skirting.
                     half edge = saturate((max(min(abs(p.x),abs(p.z-8.36)),max(-p.x,p.z-8.36))-.66)*3.45);
                     half scuff = saturate(.55h-stain);
-                    rough = clamp(rough+.085h*edge+.09h*scuff-.038h,.185h,.69h);
-                    baseColor *= .967h+.042h*edge+.11h*stain;
+                    rough = clamp(rough+.095h*edge+.105h*scuff-.06h,.185h,.69h);
+                    baseColor *= 1.01h+.044h*edge+.1h*stain;
+                    // Microdust obscures the reflection near the edge of each run.
+                    reflected *= 1-.09h*edge;
                     UNITY_BRANCH if (_RelayValid>.5)
                     {
                         float4 planeClip = mul(_RelayVP,float4(p,1));
                         float2 uv = planeClip.xy/max(.0001,planeClip.w)*.5+.5;
                         half border = saturate(18*min(min(uv.x,1-uv.x),min(uv.y,1-uv.y)));
                         uv += float2(dot(n,UNITY_MATRIX_V[0].xyz),-dot(n,UNITY_MATRIX_V[1].xyz))*.027;
-                        half mip = clamp(rough*10.2h+1.15h,2.h,6.4h);
+                        half mip = clamp(rough*8.4h+.94h,2.h,6.2h);
                         half3 mirror = SAMPLE_TEXTURE2D_LOD(_RelayMirror,sampler_RelayMirror,uv,mip).rgb;
-                        reflected = lerp(reflected,mirror*ao,border);
+                        reflected = lerp(reflected,mirror*ao*(1-.09h*edge),border);
                     }
                 }
                 half3 f0 = lerp(half3(.04,.04,.04),baseColor,_Metal);
                 half grazing = Pow4(1-saturate(dot(n,eye)));
                 half3 spec = reflected*lerp(f0,max(f0,1-rough),grazing)/(1+rough*rough*2);
-                float3 fixture = p.x>1 && p.z>7.32 ? float3(3.49,2.08,9.085) :
-                    (p.z<4.76 ? float3(-.725,2.08,2.65) :
-                     (p.z<7.52 ? float3(-.725,2.08,6.87) : float3(0,2.318,8.41)));
                 if (_Floor < .5 && _Glow < .01)
-                    spec += Fixture(fixture-p,n,eye,rough,f0,energy)*ao;
+                    spec += Fixture(moment,n,eye,rough,f0,energy)*ao;
+                spec *= lerp(.39h,1.h,contact);
                 half3 diffuse = baseColor*(1-_Metal)*energy*ao;
+                // Grazing light caught by short fibres at the crest of a fold.
+                diffuse *= 1 + _Cloth*(.35h*grazing+.16h*Pow4(1-abs(dot(geo,eye))));
                 if (_Glow>2)
                 {
                     // Frosted glass has a luminous central band with cooler, darker rims.
                     half z = p.y>2.22 ? (p.y-2.307)*10.4 : (p.y>1.7 ? (p.y-2.078)*7.5 : (p.y-1.103)*19);
                     half band = saturate(1-z*z);
-                    return half4(baseColor*(_Glow*(.19h+.81h*band)*(.48h+.52h*saturate(dot(n,eye)))),1);
+                    return half4(baseColor*(_Glow*(.115h+.73h*band)*(.4h+.6h*saturate(dot(n,eye)))),1);
                 }
-                return half4(diffuse + spec + baseColor*_Glow,1);
+                return half4(diffuse + spec + baseColor*_Glow + RelayAir(p),1);
             }
             ENDHLSL
         }
@@ -170,7 +222,7 @@ Shader "Some Signal/Relay Interior"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
-                half _Rough, _Metal, _Strength, _Glow, _Wear, _Cull, _Floor;
+                half _Rough, _Metal, _Strength, _Glow, _Wear, _Cull, _Floor, _Glass, _Cloth;
             CBUFFER_END
             struct DepthInput
             {

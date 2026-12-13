@@ -50,6 +50,7 @@ def join_parts(k, parts):
             "Trim": 1.2,
         }.get(k[2], 0.52)
         off = rng.uniform(0, 4) if grain else 0
+        uv_by_vertex = dict(zip(vv, uv)) if uv else {}
         for f in fs:
             f.tag = True
             f.normal_update()
@@ -68,7 +69,7 @@ def join_parts(k, parts):
                 if grain == "h":
                     u, v = v, -u
                 vscale = 0.5 if k[2] in ("Walnut", "Oak") else 1
-                l[tex].uv = uv[j] if uv else (u / scale + off, v / (scale * vscale) + off)
+                l[tex].uv = uv_by_vertex[l.vert] if uv else (u / scale + off, v / (scale * vscale) + off)
     bmesh.ops.triangulate(bm, faces=list(bm.faces))
     bm.to_mesh(mesh)
     bm.free()
@@ -80,9 +81,7 @@ def join_parts(k, parts):
 
 def mill(m, x, y, z, w, d, h, b=0.002, grain="v", omit=()):
     # Milled boards with selective open backs, not solid room primitives.
-    vs = [
-        (x + i * w / 2, y + j * d / 2, z + k * h / 2) for k in (-1, 1) for j in (-1, 1) for i in (-1, 1)
-    ]
+    vs = [(x + i * w / 2, y + j * d / 2, z + k * h / 2) for k in (-1, 1) for j in (-1, 1) for i in (-1, 1)]
     fs = [(0, 1, 5, 4), (3, 2, 6, 7), (2, 0, 4, 6), (1, 3, 7, 5), (4, 5, 7, 6), (0, 2, 3, 1)]
     part(
         m,
@@ -364,7 +363,7 @@ def window():
         mill("Trim", i * 0.45, 0.139, 1.59, 0.02, 0.102, 1.36, 0.003)
 
 
-def lamp(tag, x, y, angle, power):
+def lamp(tag, x, y, angle):
     place("Sconce", tag, x, y, angle)
     # Stepped escutcheon, swan-neck support and etched cylinder in a bronze cage.
     turn(
@@ -428,27 +427,25 @@ def lamp(tag, x, y, angle, power):
         64,
         flute=0.022,
     )
-    for h in (1.951, 2.203):
-        turn("Brass", 0, -0.235, h, [(0, 0.091), (0.004, 0.093), (0.009, 0.093), (0.012, 0.09)], 36)
+    # Hollow trim rings. Solid discs above the shade blocked all uplight.
+    for h, radius, metal in [(1.955, 0.089, "Brass"), (2.208, 0.089, "Brass"), (2.219, 0.093, "Bronze")]:
+        sweep(
+            metal,
+            [(radius * cos(i * pi / 20), -0.235 + radius * sin(i * pi / 20), h) for i in range(41)],
+            0.0065,
+            8,
+        )
     for i in range(5):
         a = i * 2 * pi / 5 + 0.2
-        turn("Bronze", 0.092 * cos(a), -0.235 + 0.092 * sin(a), 1.943, [(0, 0.004), (0.278, 0.004)], 8)
-    turn(
-        "Bronze",
-        0,
-        -0.235,
-        2.214,
-        [
-            (0, 0.098),
-            (0.009, 0.099),
-            (0.012, 0.094),
-            (0.016, 0.076),
-            (0.033, 0.063),
-            (0.05, 0.032),
-            (0.054, 0.012),
-        ],
-        32,
-    )
+        sweep(
+            "Bronze",
+            [
+                (r * cos(a), -0.235 + r * sin(a), z)
+                for r, z in [(0.092, 1.943), (0.092, 2.218), (0.078, 2.234), (0.05, 2.254), (0.015, 2.269)]
+            ],
+            0.0042,
+            8,
+        )
     turn("Brass", 0, -0.235, 2.268, [(0, 0.019), (0.014, 0.018), (0.018, 0.011), (0.028, 0.008)], 20)
 
 
@@ -541,10 +538,7 @@ def reading_lamp():
     vs = []
     for h, r in [(1.105, 1), (1.138, 1), (1.178, 0.89), (1.197, 0.63), (1.204, 0.25)]:
         vs.extend(
-            [
-                (x + 0.106 * r * cos(i * pi / 20), -0.31 + 0.077 * r * sin(i * pi / 20), h)
-                for i in range(40)
-            ]
+            [(x + 0.106 * r * cos(i * pi / 20), -0.31 + 0.077 * r * sin(i * pi / 20), h) for i in range(40)]
         )
     part(
         "Emerald",
@@ -800,6 +794,108 @@ def radiator():
         )
 
 
+def curtains():
+    # Cotton casements, slightly different fullness and drop on either side.
+    place("Window", "Casement", 0, 9.32)
+    turn("Bronze", 0, -0.16, 2.424, [(-0.71, 0.012), (0.71, 0.012)], 16, "x")
+    for side in (-1, 1):
+        sweep(
+            "Brass",
+            [(side * 0.684, 0, 2.398), (side * 0.684, -0.16, 2.398), (side * 0.684, -0.16, 2.423)],
+            0.011,
+        )
+        turn(
+            "Brass",
+            side * 0.72,
+            -0.16,
+            2.424,
+            [(-0.023, 0.013), (-0.012, 0.022), (0, 0.026), (0.012, 0.022), (0.023, 0.013)],
+            16,
+            "x",
+        )
+        vs, fs, coords = [], [], []
+        cols, rows = 32, 14
+        for j in range(rows + 1):
+            t = j / rows
+            for i in range(cols + 1):
+                s = i / cols
+                pleat = 8 * pi * s + 0.38 * sin(7 * s + side) * t + 0.22 * sin(6 * t + side)
+                width = 0.365 + 0.036 * side + 0.03 * t - 0.102 * sin(t * pi * 0.93) ** 3
+                x = side * (0.65 + 0.015 * t - s * width)
+                y = -0.164 + (0.029 + 0.006 * t) * cos(pleat) + 0.006 * cos(2 * pleat) - 0.03 * t * t
+                z = (
+                    2.397
+                    - t * (1.436 + side * 0.012)
+                    - 0.008 * (1 - cos(pleat))
+                    - 0.01 * t * sin(5 * s + side)
+                )
+                vs.append((x, y, z))
+                coords.append((s * 1.42, 3.15 * (1 - t)))
+                if i and j:
+                    a = j * (cols + 1) + i
+                    f = (a - cols - 2, a - cols - 1, a, a - 1)
+                    fs.append(f if side > 0 else f[::-1])
+        part("Linen", vs, fs, uv=coords, smooth=True)
+        for i in range(5):
+            x = side * (0.65 - (0.365 + 0.036 * side) * i / 4)
+            sweep(
+                "Brass",
+                [(x, -0.16 + 0.029 * cos(k * pi / 8), 2.419 + 0.029 * sin(k * pi / 8)) for k in range(17)],
+                0.003,
+                6,
+            )
+            sweep("Brass", [(x, -0.16, 2.39), (x, -0.134, 2.393)], 0.0035, 6)
+
+
+def clock():
+    # Turned rim and cantilevered hands cast their own shadows over the printed dial.
+    place("Frame", "Regulator", 4.21, 7.4, 180)
+    z = 1.719
+    turn(
+        "Oak",
+        0,
+        0,
+        z,
+        [
+            (0, 0.201),
+            (0.011, 0.216),
+            (0.022, 0.218),
+            (0.033, 0.211),
+            (0.064, 0.209),
+            (0.078, 0.202),
+            (0.081, 0.19),
+        ],
+        64,
+        "front",
+    )
+    turn("Brass", 0, -0.081, z, [(0, 0.19), (0.003, 0.188), (0.006, 0.181)], 64, "front")
+    ring = [(cos(i * pi / 32), sin(i * pi / 32)) for i in range(64)]
+    part(
+        "Clock",
+        [(0.178 * x, -0.0875, z + 0.178 * y) for x, y in ring],
+        [tuple(range(64))],
+        uv=[(0.5 + 0.5 * x, 0.5 + 0.5 * y) for x, y in ring],
+    )
+    sweep("Bronze", [(0.18 * x, -0.09, z + 0.18 * y) for x, y in ring + [ring[0]]], 0.005, 8)
+    for angle, length, w, d in [(radians(-44), 0.104, 0.009, 0.093), (radians(192), 0.146, 0.006, 0.098)]:
+        points = [
+            (0, -0.027),
+            (w, -0.015),
+            (0.53 * w, 0.04),
+            (w, 0.58 * length),
+            (0, length),
+            (-w, 0.58 * length),
+            (-0.53 * w, 0.04),
+            (-w, -0.015),
+        ]
+        part(
+            "Ink",
+            [(u * cos(angle) + v * sin(angle), -d, z + v * cos(angle) - u * sin(angle)) for u, v in points],
+            [tuple(range(8))],
+        )
+    turn("Brass", 0, -0.087, z, [(0, 0.009), (0.012, 0.012), (0.015, 0.01), (0.018, 0.005)], 18, "front")
+
+
 def build():
     for i, (x0, y0, x1, y1) in enumerate(
         [
@@ -826,8 +922,10 @@ def build():
     door("Side", 0.96, 4.7, -90)
     door("End", 6.6, 8.36, -90)
     window()
-    picture("Marsh", -0.96, 1.695, 90, 1.514, 0.47, 0.59, 1)
-    picture("Coast", 0.96, 2.32, -90, 1.543, 0.701, 0.548, 0)
+    curtains()
+    clock()
+    picture("Marsh", -0.96, 1.901, 90, 1.54, 0.58, 0.71, 1)
+    picture("Coast", 0.96, 2.29, -90, 1.543, 0.742, 0.635, 0)
     picture("Woods", -0.96, 3.9, 90, 1.552, 0.573, 0.694, 2)
     picture("Peak", -0.96, 5.91, 90, 1.714, 0.837, 0.531, 1)
     picture("Pier", 2.18, 9.32, 0, 1.55, 0.57, 0.68, 0)
@@ -837,9 +935,9 @@ def build():
     reading_lamp()
     landing()
     radiator()
-    lamp("Entry", -0.96, 2.65, 90, 28)
-    lamp("Desk", -0.96, 6.87, 90, 19)
-    lamp("End", 3.49, 9.32, 0, 26)
+    lamp("Entry", -0.96, 2.65, 90)
+    lamp("Desk", -0.96, 6.87, 90)
+    lamp("End", 3.49, 9.32, 0)
     for tag, x, y, a in [("Power", 0.96, 4.024, -90), ("Plate", 6.6, 7.64, -90)]:
         place("Sconce", tag, x, y, a)
         mill("Stucco", 0, -0.01, 1.163, 0.087, 0.021, 0.142, 0.005, omit=(1,))

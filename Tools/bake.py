@@ -14,11 +14,11 @@ lighting = art / "Lighting"
 models = art / "Models"
 # Source, sRGB tint, metallic, roughness multiplier, normal strength, emission in linear units.
 palette = {
-    "Boards": ("Boards", "ddd9cf", 0, 0.97, 0.68, 0),
+    "Boards": ("Boards", "e1e7eb", 0, 0.89, 0.58, 0),
     "Trim": ("Lime", "e7e3d8", 0, 0.57, 0.31, 0),
     "Stucco": ("Lime", "f5eddc", 0, 0.82, 0.32, 0),
-    "Lime": ("Lime", "c6c9c1", 0, 0.77, 0.31, 0),
-    "Damask": ("Lime", "b2bdb7", 0, 0.67, 0.23, 0),
+    "Lime": ("Lime", "ccd0c8", 0, 0.75, 0.26, 0),
+    "Damask": ("Lime", "c1c9c3", 0, 0.68, 0.22, 0),
     "Walnut": ("Walnut", "efdec9", 0, 0.77, 0.47, 0),
     "Oak": ("Walnut", "a28f7e", 0, 0.8, 0.41, 0),
     "Ink": ("Patina", "2a2520", 0.18, 0.68, 0.2, 0),
@@ -35,6 +35,8 @@ palette = {
     "Prints": ("Prints", "dddddd", 0, 0.22, 0, 0),
     "Night": ("Prints", "8092ac", 0.17, 0.14, 0, 0.28),
     "Dial": ("Dial", "ffe9c0", 0.05, 0.38, 0, 0.22),
+    "Clock": ("Clock", "fffaf0", 0, 0.34, 0, 0),
+    "Linen": ("Linen", "e3d9c1", 0, 1.05, 0.36, 0),
     "Grille": ("Grille", "e1c393", 0.25, 0.88, 0.84, 0),
 }
 
@@ -147,10 +149,10 @@ def setup():
     # point, with an out-of-frame cool return through the night window.
     for x, y, z, w, r, rgb in [
         (-0.65, 5.448, 1.091, 1.52, 0.051, (1, 0.684, 0.365)),
-        (-0.725, 2.65, 2.08, 21, 0.091, (1, 0.878, 0.736)),
-        (-0.725, 6.87, 2.08, 10, 0.091, (1, 0.793, 0.554)),
-        (3.49, 9.085, 2.08, 22, 0.091, (1, 0.859, 0.704)),
-        (0, 8.41, 2.318, 24, 0.132, (1, 0.90, 0.738)),
+        (-0.725, 2.65, 2.08, 22, 0.106, (1, 0.935, 0.844)),
+        (-0.725, 6.87, 2.08, 7, 0.105, (1, 0.817, 0.645)),
+        (3.49, 9.085, 2.08, 20, 0.106, (1, 0.892, 0.755)),
+        (0, 8.41, 2.318, 31, 0.137, (1, 0.917, 0.808)),
     ]:
         bpy.ops.object.light_add(type="POINT", location=(x, y, z))
         l = bpy.context.object.data
@@ -163,7 +165,7 @@ def setup():
     window.data.shape = "RECTANGLE"
     window.data.size = 0.83
     window.data.size_y = 1.24
-    window.data.energy = 3.4
+    window.data.energy = 5.2
     window.data.color = (0.37, 0.6, 1)
     bpy.ops.object.camera_add()
     sc.camera = bpy.context.object
@@ -232,7 +234,7 @@ def export(sc):
 
 def transport(sc):
     # Use a single bake target so padding cannot overwrite adjacent objects.
-    sc.cycles.samples = 40
+    sc.cycles.samples = 52
     sc.cycles.sample_clamp_indirect = 4
     sc.cycles.use_adaptive_sampling = False
     objs = [o for o in sc.objects if o.type == "MESH" and not o.name.endswith(("_Opal", "_Silk"))]
@@ -279,9 +281,12 @@ def finish():
         preview(sc)
         return
     export(sc)
+    import directions
+
+    directions.generate(sc)
     sc.camera.data.type = "PANO"
     sc.camera.data.panorama_type = "EQUIRECTANGULAR"
-    sc.cycles.samples = 28
+    sc.cycles.samples = 40
     for name, x, y in [("Entry", 0, 3.16), ("Bend", 0, 7.92), ("Gallery", 4.21, 8.36)]:
         render(sc, name + ".exr", (x, y, 1.38), (x, y + 1, 1.38), 1024, 512, True)
     bpy.ops.wm.save_as_mainfile(filepath=str(tools / "Relay.blend"))
@@ -314,6 +319,7 @@ def hashes():
             "surfaces.py",
             "finish_light.py",
             "irradiance.py",
+            "directions.py",
         )
     )
     (tools / "bake.json").write_text(

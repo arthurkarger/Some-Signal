@@ -24,6 +24,7 @@ static class RelayReview
         var aa = data.antialiasing;
         var quality = data.antialiasingQuality;
         var original = camera.targetTexture;
+        float fov = camera.fieldOfView;
         var pos = camera.transform.position;
         var rot = camera.transform.rotation;
         var previous = RenderTexture.active;
@@ -59,6 +60,12 @@ static class RelayReview
                 Debug.Log($"Relay review {name} EV {color.postExposure.value:F2} planar {Shader.GetGlobalFloat("_RelayValid")}");
             }
             Still("Entry",new Vector3(0,1.64f,1),new Vector3(0,1.64f,6));
+            // Same projection as the preceding release, for paired measurements.
+            camera.fieldOfView = 68f;
+            Still("Entry68",new Vector3(0,1.64f,1),new Vector3(0,1.64f,6));
+            camera.fieldOfView = fov;
+            Still("Sconce",new Vector3(-.11f,1.66f,2.15f),new Vector3(-.81f,2.075f,2.7f));
+            Still("Clock",new Vector3(4.48f,1.64f,8.17f),new Vector3(4.21f,1.72f,7.48f));
             Still("Radio",new Vector3(.15f,1.64f,5.35f),new Vector3(-.88f,1.19f,5.98f));
             Still("Window",new Vector3(.24f,1.64f,6.65f),new Vector3(-.25f,1.45f,9.32f));
             Still("Door",new Vector3(-.27f,1.64f,8.34f),new Vector3(5.6f,1.48f,8.36f));
@@ -68,6 +75,7 @@ static class RelayReview
         {
             color.postExposure.value = exposure;
             camera.transform.SetPositionAndRotation(pos,rot);
+            camera.fieldOfView = fov;
             camera.targetTexture = original;
             data.antialiasing = aa;
             data.antialiasingQuality = quality;

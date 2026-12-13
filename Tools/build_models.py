@@ -21,7 +21,31 @@ def digest(f):
 def verify():
     for name, h in json.loads(manifest.read_text()).items():
         assert digest(tools.parent / name) == h, "Bake out of sync: " + name
-    print("Verified offline Blender bake")
+    data = json.loads((art / "Interior.json").read_text())
+    finishes = {finish["name"]: finish for finish in data["materials"]}
+    assert {piece["name"].split("_")[-1] for piece in data["meshes"]} == set(finishes)
+    for finish in finishes.values():
+        stem = finish["baseMap"]
+        assert (src / (stem + "_Base.jpg")).is_file(), stem
+        if finish["strength"]:
+            assert (src / (stem + "_Surface.png")).is_file(), stem
+    # A stale or colour-managed direction map can invert highlights even when
+    # the FBX itself imports successfully. Check the linear and contact channels.
+    image = bpy.data.images.load(str(lighting / "Direction.png"))
+    image.colorspace_settings.name = "Non-Color"
+    image.alpha_mode = "CHANNEL_PACKED"
+    assert tuple(image.size) == (1024, 1024)
+    field = np.empty(1024 * 1024 * 4, dtype=np.float32)
+    image.pixels.foreach_get(field)
+    rgba = field.reshape(-1, 4)
+    assert np.isfinite(rgba).all() and np.ptp(rgba[:, 3]) > 0.5
+    assert np.max(np.linalg.norm(2 * rgba[:, :3] - 1, axis=1)) < 1.02
+    probes = json.loads((lighting / "Irradiance.json").read_text())["samples"]
+    assert len(probes) == 108
+    for sample in probes:
+        assert all(np.isfinite(sample[k][a]) for k in ("position", "dc", "x", "y", "z") for a in "xyz")
+        assert min(sample["dc"].values()) > 0
+    print("Verified offline Blender bake", len(finishes), "finishes", len(probes), "probes")
 
 
 def generate():

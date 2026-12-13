@@ -5,7 +5,7 @@ using UnityEngine;
 // Synchronous import rules also apply to clean GameCI checkouts with no Library cache.
 sealed class RelayImport : AssetPostprocessor
 {
-    public override uint GetVersion() => 3;
+    public override uint GetVersion() => 4;
 
     void OnPreprocessModel()
     {
@@ -27,11 +27,12 @@ sealed class RelayImport : AssetPostprocessor
         if (!assetPath.StartsWith("Assets/Art/", StringComparison.Ordinal)) return;
         var t = (TextureImporter)assetImporter;
         bool probe = assetPath.EndsWith(".exr");
-        bool baked = assetPath.EndsWith("Transport.png");
+        bool directional = assetPath.EndsWith("Direction.png");
+        bool baked = directional || assetPath.EndsWith("Transport.png");
         bool packed = assetPath.EndsWith("_Surface.png");
         t.textureType = TextureImporterType.Default;
         t.sRGBTexture = !probe && !baked && !packed;
-        t.alphaSource = packed ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+        t.alphaSource = packed || directional ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
         t.alphaIsTransparency = false;
         t.isReadable = false;
         t.mipmapEnabled = true;

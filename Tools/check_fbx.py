@@ -126,5 +126,5 @@ for i, (name, origin, target) in enumerate(
         for k, mat in shared.items():
             env = next(n for n in mat.node_tree.nodes if n.type == "TEX_ENVIRONMENT")
             env.image = panorama(["Entry", "Bend", "Gallery", "Entry"][i], k)
-    sc.camera.data.lens = 36 * 9 / 16 / (2 * tan(radians(34))) if i == 0 else 17.5
+    sc.camera.data.lens = 36 * 9 / 16 / (2 * tan(radians(29.5))) if i == 0 else 17.5
     render(sc, name + ".png", origin, target, 1440, 810)
