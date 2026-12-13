@@ -175,7 +175,7 @@ Shader "Some Signal/Relay Interior"
                 if (_RelayDebug==5) return half4(visibility.xxx,1);
                 if (_RelayDebug==6) return half4(saturate(4096*length(fwidth(i.uv.zw))*.15).xxx,1);
                 if (_RelayDebug==7) return half4(emission,1);
-                return half4(dd+id+ds+env+emission,1);
+                return half4(RelayCameraResponse(dd+id+ds+env+emission),1);
             }
             ENDHLSL
         }

@@ -112,7 +112,9 @@ public sealed class RelayOptics : MonoBehaviour
         mirror.aspect = source.aspect;
         mirror.fieldOfView = source.fieldOfView;
         if (!RenderPipeline.SupportsRenderRequest(mirror,request)) return;
-        RenderPipeline.SubmitRenderRequest(mirror,request);
+        Shader.SetGlobalFloat("_RelayLinearCapture",1);
+        try { RenderPipeline.SubmitRenderRequest(mirror,request); }
+        finally { Shader.SetGlobalFloat("_RelayLinearCapture",0); }
         target.GenerateMips();
         Shader.SetGlobalMatrix(Projection,mirror.projectionMatrix*mirror.worldToCameraMatrix);
         Shader.SetGlobalTexture(Reflection,target);

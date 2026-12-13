@@ -90,6 +90,7 @@ static class RelayReview
                 Still(views[j],eye0,aim);
             }
             Shader.SetGlobalFloat("_RelayDebug",0);
+            ReportMemory(circuit);
             Measure(camera,data,eye0,aim,"nominal");
             data.renderPostProcessing=post;
             camera.targetTexture=target;
@@ -120,6 +121,23 @@ static class RelayReview
         }
     }
 
+    // A single snapshot of Unity's editor-side memory accounting. The driver
+    // and format overrides on a phone can report different sizes.
+    static void ReportMemory(RelayCircuit circuit)
+    {
+        long bytes=UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(circuit.reflections);
+        int count=1;
+        foreach (var tex in Resources.FindObjectsOfTypeAll<Texture2D>())
+        {
+            string path=AssetDatabase.GetAssetPath(tex);
+            if (string.IsNullOrEmpty(path) || !path.StartsWith("Assets/Art/Lighting/",StringComparison.Ordinal)) continue;
+            bytes+=UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(tex);
+            count++;
+        }
+        long allocated=UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+        Debug.Log($"Relay profiler backend={SystemInfo.graphicsDeviceName} lightingObjects={count} bytes={bytes} editorAllocation={allocated}");
+    }
+
     // Editor-only HDR readback. No readback or per-frame allocations in the player.
     static void Measure(Camera camera, UniversalAdditionalCameraData data, Vector3 eye, Vector3 aim, string mode)
     {
@@ -131,6 +149,7 @@ static class RelayReview
         try
         {
             camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
+            Shader.SetGlobalFloat("_RelayLinearCapture",1);
             data.renderPostProcessing=false;
             camera.targetTexture=hdr;
             RenderPipeline.SubmitRenderRequest(camera,new UniversalRenderPipeline.SingleCameraRequest {destination=hdr});
@@ -150,6 +169,7 @@ static class RelayReview
         }
         finally
         {
+            Shader.SetGlobalFloat("_RelayLinearCapture",0);
             camera.targetTexture=old;
             RenderTexture.active=active;
             RenderTexture.ReleaseTemporary(hdr);

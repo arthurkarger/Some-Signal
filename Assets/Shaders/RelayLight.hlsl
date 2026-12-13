@@ -13,23 +13,42 @@ TEXTURE2D_ARRAY(_RelayEnvironment); SAMPLER(sampler_RelayEnvironment);
 float4 _RelayPositions[6], _RelaySpectra[6], _RelayGain[6];
 float _RelayFull;
 float _RelayDebug;
+float _RelayLinearCapture;
+
+// The review readback and the virtual reflected camera must see the original
+// radiance. Compress only the upper stops of the viewing camera before ACES.
+// The curve has unit slope at the join and preserves RGB ratios.
+float3 RelayCameraResponse(float3 radiance)
+{
+    float y=dot(radiance,float3(.2126,.7152,.0722));
+    float excess=max(0,y-.46);
+    float mapped=min(y,.46)+excess/(1+excess/1.18);
+    float scale=(y>.46 && _RelayLinearCapture<.5)?mapped/max(y,.46):1;
+    return radiance*scale;
+}
+
 
 float3 RelayIndirect(float2 uv)
 {
+    float3 result=float3(0,0,0);
     UNITY_BRANCH if (_RelayFull>.5)
     {
         float3 g = SAMPLE_TEXTURE2D(_Combined,sampler_Transport,uv).rgb;
-        return 2*g*g;
+        result=2*g*g;
     }
-    float2 low=uv*float2(1,.5), high=low+float2(0,.5);
-    float3 a=SAMPLE_TEXTURE2D(_Bounce0,sampler_Transport,low).rgb;
-    float3 b=SAMPLE_TEXTURE2D(_Bounce0,sampler_Transport,high).rgb;
-    float3 c=SAMPLE_TEXTURE2D(_Bounce1,sampler_Transport,low).rgb;
-    float3 d=SAMPLE_TEXTURE2D(_Bounce1,sampler_Transport,high).rgb;
-    float3 e=SAMPLE_TEXTURE2D(_Bounce2,sampler_Transport,low).rgb;
-    float3 f=SAMPLE_TEXTURE2D(_Bounce2,sampler_Transport,high).rgb;
-    return 2*(a*a*_RelayGain[0].y+b*b*_RelayGain[1].y+c*c*_RelayGain[2].y+
-              d*d*_RelayGain[3].y+e*e*_RelayGain[4].y+f*f*_RelayGain[5].y);
+    else
+    {
+        float2 low=uv*float2(1,.5), high=low+float2(0,.5);
+        float3 a=SAMPLE_TEXTURE2D(_Bounce0,sampler_Transport,low).rgb;
+        float3 b=SAMPLE_TEXTURE2D(_Bounce0,sampler_Transport,high).rgb;
+        float3 c=SAMPLE_TEXTURE2D(_Bounce1,sampler_Transport,low).rgb;
+        float3 d=SAMPLE_TEXTURE2D(_Bounce1,sampler_Transport,high).rgb;
+        float3 e=SAMPLE_TEXTURE2D(_Bounce2,sampler_Transport,low).rgb;
+        float3 f=SAMPLE_TEXTURE2D(_Bounce2,sampler_Transport,high).rgb;
+        result=2*(a*a*_RelayGain[0].y+b*b*_RelayGain[1].y+c*c*_RelayGain[2].y+
+                  d*d*_RelayGain[3].y+e*e*_RelayGain[4].y+f*f*_RelayGain[5].y);
+    }
+    return result;
 }
 
 float3 RelayEnvironmentLayer(float2 uv, int index, float mip)
@@ -44,10 +63,16 @@ float3 RelayBox(float3 p,float3 r, float3 origin, float3 lo,float3 hi,int first,
     float3 farPlane=(lerp(lo,hi,step(0,r))-clamp(p,lo,hi))*signR/max(abs(r),.0001);
     float3 d=SafeNormalize(p+r*min(farPlane.x,min(farPlane.y,farPlane.z))-origin);
     float2 uv=float2(atan2(d.x,d.z)*0.1591549431+.5,asin(clamp(d.y,-1,1))*INV_PI+.5);
-    UNITY_BRANCH if (_RelayFull>.5) return RelayEnvironmentLayer(uv,first+6,mip);
-    float3 result=0;
-    [unroll] for (int k=0;k<6;k++)
-        result += _RelayGain[k].y * RelayEnvironmentLayer(uv,first+k,mip);
+    float3 result=float3(0,0,0);
+    UNITY_BRANCH if (_RelayFull>.5)
+    {
+        result=RelayEnvironmentLayer(uv,first+6,mip);
+    }
+    else
+    {
+        [unroll] for (int k=0;k<6;k++)
+            result += _RelayGain[k].y * RelayEnvironmentLayer(uv,first+k,mip);
+    }
     return result;
 }
 float3 RelayIBL(float3 p,float3 r,float rough)
