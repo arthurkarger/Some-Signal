@@ -37,6 +37,27 @@ public static partial class CorridorBuilder
         filter.sharedMesh=mesh;
     }
 
+    // The rear casing overhangs the plaster by 5 mm at its upper corners.
+    // Recess only its front bevel, retaining the room-side profile and UVs.
+    static void RecessReveal(MeshRenderer trim,float wallX)
+    {
+        var filter=trim.GetComponent<MeshFilter>();
+        var mesh=Object.Instantiate(filter.sharedMesh);
+        var vertices=mesh.vertices;
+        for (int i=0;i<vertices.Length;i++)
+        {
+            var p=trim.transform.TransformPoint(vertices[i]);
+            if (p.x>=wallX+.008f) continue;
+            p.x+=.009f;
+            vertices[i]=trim.transform.InverseTransformPoint(p);
+        }
+        mesh.vertices=vertices;
+        mesh.RecalculateBounds();
+        mesh.name=trim.name+"Recessed";
+        AssetDatabase.CreateAsset(mesh,Root+"/"+mesh.name+".asset");
+        filter.sharedMesh=mesh;
+    }
+
     // The original FBX combines the moving parts with the jamb by finish.
     // Keep every face's imported tangents and both UV sets, including the
     // original lightmap charts. Discard just the flat black occluder.
@@ -201,6 +222,7 @@ public static partial class CorridorBuilder
         int count=0;
         foreach(var r in meshes)
         {
+            if (r.name==id+"_Reveal_Trim") RecessReveal(r,door.transform.position.x-.008f);
             var mesh=r.GetComponent<MeshFilter>().sharedMesh;
             if(!mesh.HasVertexAttribute(VertexAttribute.TexCoord1) || !mesh.HasVertexAttribute(VertexAttribute.Tangent)
                || mesh.subMeshCount!=1 || !bounds.Contains(r.bounds.center))
