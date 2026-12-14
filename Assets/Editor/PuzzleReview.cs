@@ -86,8 +86,16 @@ static class PuzzleReview
                         Check(!house.Available && !house.key.gameObject.activeSelf && house.bath.locked &&
                             !house.Use(knob,new Ray(outer,knob.bounds.center-outer)),"early entry");
                         float mhz=campaign.Center(station);
-                        for (int n=0;n<180;n++) campaign.Sample(mhz,true,1f/60);
-                        Check(house.Available==frame.box && frame.body.isKinematic,"release");
+                        // A clear but imperfect mobile tuning must release the frame.
+                        float offCenter=mhz+.15f;
+                        float weak=mhz+catalog[station].halfWidth*.9f;
+                        for (int n=0;n<240;n++) campaign.Sample(weak,true,1f/60);
+                        Check(campaign.Progress==RadioCampaign.Step.Listening,"weak reception must not release");
+                        for (int n=0;n<120;n++) campaign.Sample(offCenter,true,1f/60);
+                        Check(!house.Available,"must listen for three consecutive seconds");
+                        campaign.Sample(weak,true,1f/60);
+                        for (int n=0;n<180;n++) campaign.Sample(offCenter,true,1f/60);
+                        Check(house.Available==frame.box && frame.body.isKinematic,"release at clear off-center reception");
                         var eye=frame.mount+frame.transform.forward*.85f+Vector3.up*.08f;
                         Check(!house.Use(frame.box,new Ray(eye,frame.transform.forward)),"wrong ray");
                         Use(frame.box,eye);

@@ -72,7 +72,7 @@ public sealed partial class RadioCampaign
         if (Progress!=Step.Listening) return false;
         int i=Receiving;
         if (i<0 || catalog[i].id!=PictureStation || !(seconds>0) || float.IsInfinity(seconds) ||
-            Math.Abs(dial-Center(i))>catalog[i].tolerance+.00001f)
+            Strength<.85f)
         {
             consecutive=0;
             return false;

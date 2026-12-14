@@ -30,7 +30,7 @@ public sealed class HousePuzzle : MonoBehaviour
         if (dropping && chosen.body.IsSleeping()) dropping=false;
         optics.InvalidateReflection();
     }
-    public const float Reach=1.46f;
+    public const float Reach=1.8f;
 
     void Start()
     {
@@ -99,7 +99,7 @@ public sealed class HousePuzzle : MonoBehaviour
         else
         {
             if (target!=Available || !Physics.Raycast(ray,out var hit,Reach,
-                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide) || hit.collider!=target) return false;
+                Physics.DefaultRaycastLayers,target==key ? QueryTriggerInteraction.Collide : QueryTriggerInteraction.Ignore) || hit.collider!=target) return false;
             if (target==chosen.box && game.Detach(chosen.id))
             {
                 chosen.Drop(false,circuit,brass);
