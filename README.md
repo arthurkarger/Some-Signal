@@ -2,11 +2,25 @@
 
 Um corredor residencial em primeira pessoa na Unity **6000.0.83f1** com URP **17.0.4**. A casa tem paredes pintadas, piso de madeira, uma janela de guilhotina e um rádio no aparador. Não há inimigos, sustos ou eventos programados.
 
-![Vista da entrada](Docs/Review/Entry.png)
+## Galeria — 14 de dezembro de 2026
 
-| Aparelho de rádio | Galeria |
+Capturas reais do jogo, renderizadas na Unity durante a [build Android #49326737242](https://github.com/arthurkarger/Evergrove-unityport/actions/runs/49326737242). Sem spoilers da progressão.
+
+![Corredor principal](https://raw.githubusercontent.com/arthurkarger/Evergrove-unityport/main/docs/some-signal-gallery/Entry.png)
+
+| Corredor | Janela |
 | --- | --- |
-| ![Aparador e luminária de leitura](Docs/Review/Radio.png) | ![Segundo trecho do corredor](Docs/Review/Door.png) |
+| ![Corredor em sentido inverso](https://raw.githubusercontent.com/arthurkarger/Evergrove-unityport/main/docs/some-signal-gallery/Reverse.png) | ![Janela à noite](https://raw.githubusercontent.com/arthurkarger/Evergrove-unityport/main/docs/some-signal-gallery/Window.png) |
+
+| Escritório | Mesa de trabalho |
+| --- | --- |
+| ![Interior do escritório](https://raw.githubusercontent.com/arthurkarger/Evergrove-unityport/main/docs/some-signal-gallery/Study.png) | ![Detalhes da mesa](https://raw.githubusercontent.com/arthurkarger/Evergrove-unityport/main/docs/some-signal-gallery/OfficeDesk.png) |
+
+| Rádio RX-47 | Banheiro |
+| --- | --- |
+| ![Receptor ligado](https://raw.githubusercontent.com/arthurkarger/Evergrove-unityport/main/docs/some-signal-gallery/RX47On.png) | ![Interior do banheiro](https://raw.githubusercontent.com/arthurkarger/Evergrove-unityport/main/docs/some-signal-gallery/Bath.png) |
+
+![Detalhes da pia e do espelho](https://raw.githubusercontent.com/arthurkarger/Evergrove-unityport/main/docs/some-signal-gallery/Vanity.png)
 
 [Comparação de iluminação e relatório técnico](Docs/Lighting.md) · [Referências e créditos dos materiais](Docs/References.md)
 
