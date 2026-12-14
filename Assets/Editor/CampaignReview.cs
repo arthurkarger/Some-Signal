@@ -178,7 +178,22 @@ static class CampaignReview
             Require(!PeripheralSpiritRules.EntersView(planes,new Bounds(Vector3.forward*2,Vector3.one)) &&
                 PeripheralSpiritRules.EntersView(planes,new Bounds(Vector3.back*2,Vector3.one)) &&
                 PeripheralSpiritRules.EntersView(planes,new Bounds(new Vector3(2.2f,0,-2),Vector3.one)),
-                "hide even on partial entry");
+                "detect even partial entry");
+            Require(!PeripheralSpiritRules.ShouldVanish(false,false) &&
+                !PeripheralSpiritRules.ShouldVanish(false,true) &&
+                !PeripheralSpiritRules.ShouldVanish(true,true) &&
+                PeripheralSpiritRules.ShouldVanish(true,false),"reveal on turn, vanish only after looking away");
+            var oldRows=new RadioCampaign.Assignment[game.Count];
+            for(int i=0;i<game.Count;i++)
+                oldRows[i]=new RadioCampaign.Assignment{id=game.Station(i).id,
+                    hundredKHz=(int)Math.Round(game.Center(i)*10),exposureSeconds=game.Exposure(i)};
+            var oldSightings=new RadioCampaign.Snapshot{version=RadioCampaign.Version,seed=game.Seed,stations=oldRows,
+                clue=new RadioCampaign.Clue{picture=game.Picture,step=game.Progress,officeOpen=game.OfficeOpen,
+                    bathOpen=game.BathOpen,breathHeard=game.BreathHeard,stepsHeard=game.StepsHeard,spiritSightings=5}};
+            var migrated=RadioCampaign.Restore(catalog,oldSightings);
+            Require(migrated.SpiritSightings==0 && migrated.CanSeeSpirit && migrated.Dirty &&
+                migrated.Progress==game.Progress && migrated.BathOpen==game.BathOpen &&
+                migrated.BreathHeard && migrated.StepsHeard,"recover invisible encounters without resetting campaign");
             Debug.Log("Puzzle check OK: 512 old saves, five pictures, uninterrupted time, wrong channel, power, pause, reload, key, doors and manifestation persistence");
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir,true); }

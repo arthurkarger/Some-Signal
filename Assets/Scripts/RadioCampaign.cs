@@ -114,7 +114,7 @@ public sealed partial class RadioCampaign
         this.catalog=catalog;
         this.channels=channels;
         Seed=seed;
-        this.clue=new Clue{picture=clue.picture,step=clue.step,officeOpen=clue.officeOpen,bathOpen=clue.bathOpen,breathHeard=clue.breathHeard,stepsHeard=clue.stepsHeard,spiritSightings=Math.Max(0,Math.Min(5,clue.spiritSightings))};
+        this.clue=new Clue{picture=clue.picture,step=clue.step,officeOpen=clue.officeOpen,bathOpen=clue.bathOpen,breathHeard=clue.breathHeard,stepsHeard=clue.stepsHeard,spiritSightings=clue.confirmedSpiritSightings?Math.Max(0,Math.Min(5,clue.spiritSightings)):0,confirmedSpiritSightings=true};
     }
 
     public static RadioCampaign Restore(FmBand.Station[] stations,Snapshot saved)
@@ -143,7 +143,7 @@ public sealed partial class RadioCampaign
                     throw new InvalidDataException("Overlapping FM assignments");
             ordered[i]=new Assignment{id=def.id,hundredKHz=row.hundredKHz,exposureSeconds=row.exposureSeconds};
         }
-        return new RadioCampaign(stations,ordered,saved.seed,saved.clue){Dirty=legacy};
+        return new RadioCampaign(stations,ordered,saved.seed,saved.clue){Dirty=legacy || !saved.clue.confirmedSpiritSightings};
     }
 
     internal Snapshot Data => new Snapshot{version=Version,seed=Seed,stations=channels,clue=clue};

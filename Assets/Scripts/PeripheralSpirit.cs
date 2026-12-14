@@ -13,6 +13,9 @@ public static class PeripheralSpiritRules
 
     public static bool EntersView(Plane[] planes,Bounds body) =>
         GeometryUtility.TestPlanesAABB(planes,body);
+
+    // Once genuinely seen, vanish only when the player looks away.
+    public static bool ShouldVanish(bool seen,bool inView) => seen && !inView;
 }
 
 internal sealed class PeripheralSpirit
@@ -31,9 +34,9 @@ internal sealed class PeripheralSpirit
     readonly Plane[] planes=new Plane[6];
     readonly Renderer[] meshes;
     readonly GameObject root;
-    float eligibleTime, cooldown, scan;
+    float eligibleTime, cooldown, scan, unseenTime;
     Vector3 anchor;
-    bool showing;
+    bool showing, seen;
 
     public PeripheralSpirit(HousePuzzle house,CorridorWalk walk,GameObject model)
     {
@@ -115,10 +118,30 @@ internal sealed class PeripheralSpirit
             Inside(walk.transform.position) && (!walk.receiver || !walk.receiver.Inspecting);
         if (showing)
         {
-            // LateUpdate runs after the walk camera and before URP culling.
-            if (!valid || EntersView() || !Visible(anchor) ||
-                (walk.transform.position-root.transform.position).sqrMagnitude<.64f)
+            // The encounter begins offscreen, but a turn toward it must reveal it.
+            if (!valid || (walk.transform.position-root.transform.position).sqrMagnitude<.64f)
+            {
                 Hide();
+                return;
+            }
+            bool inView=EntersView() && (Visible(anchor) || Visible(anchor-Vector3.up*.41f));
+            if (PeripheralSpiritRules.ShouldVanish(seen,inView))
+            {
+                Hide();
+                return;
+            }
+            if (!seen && inView)
+            {
+                // Charge only an encounter that actually reaches the player's view.
+                if (!game.RecordSpiritSighting()) { Hide(); return; }
+                seen=true;
+                house.sound.Checkpoint();
+            }
+            else if (!seen)
+            {
+                unseenTime+=dt;
+                if (unseenTime>=18f) Hide();
+            }
             return;
         }
         if (!valid || !game.CanSeeSpirit) { eligibleTime=0; return; }
@@ -139,29 +162,26 @@ internal sealed class PeripheralSpirit
             anchor=p+Vector3.up*1.36f;
             root.SetActive(true);
             // Check the actual transformed meshes, including hair and skirt,
-            // before charging an encounter to the save.
+            // before arming an encounter.
             if (EntersView())
             {
                 root.SetActive(false);
                 continue;
             }
-            if (!game.RecordSpiritSighting())
-            {
-                root.SetActive(false);
-                return;
-            }
             showing=true;
-            house.sound.Checkpoint();
+            seen=false;
+            unseenTime=0;
             return;
         }
     }
 
     void Hide()
     {
-        showing=false;
+        bool wasSeen=seen;
+        showing=seen=false;
         if (root) root.SetActive(false);
-        eligibleTime=scan=0;
-        cooldown=Random.Range(24f,42f);
+        eligibleTime=scan=unseenTime=0;
+        cooldown=wasSeen?Random.Range(24f,42f):Random.Range(4f,7f);
     }
 
     public void Reset()

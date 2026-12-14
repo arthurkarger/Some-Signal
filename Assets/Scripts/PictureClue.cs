@@ -19,13 +19,14 @@ public sealed partial class RadioCampaign
         public bool officeOpen,bathOpen;
         public bool breathHeard,stepsHeard;
         public int spiritSightings;
+        public bool confirmedSpiritSightings;
     }
 
     static Clue SelectPicture(Guid seed)
     {
         // A separate stream keeps the picture independent of catalog order and size.
         var stream=new Sequence(seed,0x70696374757265UL);
-        return new Clue{picture=Candidates[stream.Next(Candidates.Length)]};
+        return new Clue{picture=Candidates[stream.Next(Candidates.Length)],confirmedSpiritSightings=true};
     }
 
     readonly Clue clue;
