@@ -14,8 +14,15 @@ public static class PeripheralSpiritRules
     public static bool EntersView(Plane[] planes,Bounds body) =>
         GeometryUtility.TestPlanesAABB(planes,body);
 
-    // Once genuinely seen, vanish only when the player looks away.
-    public static bool ShouldVanish(bool seen,bool inView) => seen && !inView;
+    public const float VisibleDuration=1f;
+
+    // Do not start the clock on a stray hair or silhouette at the screen edge.
+    public static bool ReadableView(Vector3 viewport) =>
+        viewport.z>0f && viewport.x>=.12f && viewport.x<=.88f &&
+        viewport.y>=.08f && viewport.y<=.92f;
+
+    public static bool ShouldVanish(bool seen,float elapsed) =>
+        seen && elapsed>=VisibleDuration;
 }
 
 internal sealed class PeripheralSpirit
@@ -34,7 +41,7 @@ internal sealed class PeripheralSpirit
     readonly Plane[] planes=new Plane[6];
     readonly Renderer[] meshes;
     readonly GameObject root;
-    float eligibleTime, cooldown, scan, unseenTime;
+    float eligibleTime, cooldown, scan, unseenTime, seenTime;
     Vector3 anchor;
     bool showing, seen;
 
@@ -101,6 +108,9 @@ internal sealed class PeripheralSpirit
         return false;
     }
 
+    bool Readable(Vector3 p) =>
+        PeripheralSpiritRules.ReadableView(camera.WorldToViewportPoint(p)) && Visible(p);
+
     bool Candidate(Vector3 p)
     {
         if (!PeripheralSpiritRules.Behind(camera.transform.forward,p-camera.transform.position)) return false;
@@ -124,20 +134,23 @@ internal sealed class PeripheralSpirit
                 Hide();
                 return;
             }
-            bool inView=EntersView() && (Visible(anchor) || Visible(anchor-Vector3.up*.41f));
-            if (PeripheralSpiritRules.ShouldVanish(seen,inView))
+            if (seen)
             {
-                Hide();
+                // One second from first readable view, independent of subsequent gaze.
+                seenTime+=dt;
+                if (PeripheralSpiritRules.ShouldVanish(seen,seenTime)) Hide();
                 return;
             }
-            if (!seen && inView)
+            bool inView=EntersView() && (Readable(anchor) || Readable(anchor-Vector3.up*.41f));
+            if (inView)
             {
                 // Charge only an encounter that actually reaches the player's view.
                 if (!game.RecordSpiritSighting()) { Hide(); return; }
                 seen=true;
+                seenTime=0f;
                 house.sound.Checkpoint();
             }
-            else if (!seen)
+            else
             {
                 unseenTime+=dt;
                 if (unseenTime>=18f) Hide();
@@ -170,7 +183,7 @@ internal sealed class PeripheralSpirit
             }
             showing=true;
             seen=false;
-            unseenTime=0;
+            unseenTime=seenTime=0;
             return;
         }
     }
@@ -180,7 +193,7 @@ internal sealed class PeripheralSpirit
         bool wasSeen=seen;
         showing=seen=false;
         if (root) root.SetActive(false);
-        eligibleTime=scan=unseenTime=0;
+        eligibleTime=scan=unseenTime=seenTime=0;
         cooldown=wasSeen?Random.Range(24f,42f):Random.Range(4f,7f);
     }
 

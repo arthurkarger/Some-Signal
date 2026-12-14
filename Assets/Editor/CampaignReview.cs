@@ -179,10 +179,14 @@ static class CampaignReview
                 PeripheralSpiritRules.EntersView(planes,new Bounds(Vector3.back*2,Vector3.one)) &&
                 PeripheralSpiritRules.EntersView(planes,new Bounds(new Vector3(2.2f,0,-2),Vector3.one)),
                 "detect even partial entry");
-            Require(!PeripheralSpiritRules.ShouldVanish(false,false) &&
-                !PeripheralSpiritRules.ShouldVanish(false,true) &&
-                !PeripheralSpiritRules.ShouldVanish(true,true) &&
-                PeripheralSpiritRules.ShouldVanish(true,false),"reveal on turn, vanish only after looking away");
+            Require(!PeripheralSpiritRules.ReadableView(new Vector3(.02f,.5f,2f)) &&
+                !PeripheralSpiritRules.ReadableView(new Vector3(.5f,.5f,-2f)) &&
+                PeripheralSpiritRules.ReadableView(new Vector3(.5f,.5f,2f)),"start timer only on readable view");
+            Require(!PeripheralSpiritRules.ShouldVanish(false,18f) &&
+                !PeripheralSpiritRules.ShouldVanish(true,0f) &&
+                !PeripheralSpiritRules.ShouldVanish(true,.999f) &&
+                PeripheralSpiritRules.ShouldVanish(true,1f) &&
+                PeripheralSpiritRules.ShouldVanish(true,1.1f),"one second after first readable view");
             var oldRows=new RadioCampaign.Assignment[game.Count];
             for(int i=0;i<game.Count;i++)
                 oldRows[i]=new RadioCampaign.Assignment{id=game.Station(i).id,
