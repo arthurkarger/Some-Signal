@@ -9,6 +9,7 @@ public sealed class RadioCampaignStore
     readonly string path;
     readonly string backup;
     public bool Recovered { get; private set; }
+    public bool HasSave => File.Exists(path) || File.Exists(backup);
 
     public RadioCampaignStore(string folder)
     {
@@ -24,7 +25,7 @@ public sealed class RadioCampaignStore
 
     public RadioCampaign Open(FmBand.Station[] stations)
     {
-        if (!File.Exists(path) && !File.Exists(backup))
+        if (!HasSave)
             return NewCampaign(stations);
 
         Recovered=false;

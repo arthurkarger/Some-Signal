@@ -30,7 +30,7 @@ public static class SomeSignalAndroidBuild
         if(!path.EndsWith(".apk",StringComparison.OrdinalIgnoreCase))path=Path.Combine(path,"SomeSignal.apk");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
         AssetDatabase.SaveAssets();
-        var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{"Assets/Generated/Corridor.unity"},locationPathName=path,target=BuildTarget.Android,options=BuildOptions.None});
+        var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{MainMenuBuilder.ScenePath,"Assets/Generated/Corridor.unity"},locationPathName=path,target=BuildTarget.Android,options=BuildOptions.None});
         if(result.summary.result!=BuildResult.Succeeded)throw new InvalidOperationException("Build failed: "+result.summary.result);
     }
 }

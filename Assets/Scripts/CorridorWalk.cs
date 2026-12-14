@@ -69,6 +69,7 @@ public sealed class CorridorWalk : MonoBehaviour
 
     void Start(){
         Application.targetFrameRate=60;
+        SignalMainMenu.ApplySettings(this);
         StartAmbience();
         doorPcIcon=Resources.Load<Texture2D>("UI/DoorPC");
         doorTouchIcon=Resources.Load<Texture2D>("UI/DoorTouch");

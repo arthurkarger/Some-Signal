@@ -389,7 +389,8 @@ public static partial class CorridorBuilder
         StaticOcclusionCulling.smallestHole = .14f;
         if (!StaticOcclusionCulling.Compute()) throw new InvalidOperationException("Occlusion bake failed");
         EditorSceneManager.SaveScene(scene, ScenePath);
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath,true) };
+        MainMenuBuilder.Generate(scene);
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MainMenuBuilder.ScenePath,true), new EditorBuildSettingsScene(ScenePath,true) };
         AssetDatabase.SaveAssets();
     }
 }

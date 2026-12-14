@@ -69,7 +69,9 @@ static class CampaignReview
         try
         {
             var store=new RadioCampaignStore(dir);
+            Require(!store.HasSave,"empty slot");
             var original=store.Open(catalog);
+            Require(store.HasSave,"created slot");
             original.ConditionMet=_=>true;
             for (int i=0;i<catalog.Length;i++) original.Sample(original.Center(i),true,i+1);
             store.Save(original);
@@ -87,6 +89,9 @@ static class CampaignReview
             store.Save(recovered);
             var next=store.NewCampaign(catalog);
             Require(next.Seed!=original.Seed && next.Exposure(0)==0 && store.Open(catalog).Seed==next.Seed,"new campaign");
+            File.WriteAllText(file,"{}");
+            var resetBackup=store.Open(catalog);
+            Require(store.Recovered && resetBackup.Seed==next.Seed && resetBackup.Exposure(0)==0,"new campaign replaces backup too");
         }
         finally
         {
