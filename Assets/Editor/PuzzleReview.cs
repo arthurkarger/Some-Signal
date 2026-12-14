@@ -20,6 +20,24 @@ static class PuzzleReview
     public static void Run()
     {
         var house=Object.FindFirstObjectByType<HousePuzzle>();
+        Check(house && house.spiritModel,"missing Ouvinte in generated scene");
+        Check(AssetDatabase.GetAssetPath(house.spiritModel).EndsWith("/Ouvinte.prefab",StringComparison.Ordinal),
+            "Ouvinte must use the original generated prefab");
+        var spiritParts=house.spiritModel.GetComponentsInChildren<MeshRenderer>(true);
+        Check(spiritParts.Length==5,"Ouvinte mesh layout");
+        foreach (var name in new[]{"Skin","Fabric","Hair","Brass","Glass"})
+        {
+            var part=Array.Find(spiritParts,p=>p.name==name);
+            Check(part && part.GetComponent<MeshFilter>() && part.GetComponent<MeshFilter>().sharedMesh,
+                "missing Ouvinte mesh "+name);
+            var mat=part.sharedMaterial;
+            Check(mat && mat.shader && mat.shader.name=="Some Signal/Study" &&
+                mat.GetTexture("_BaseMap") && mat.GetTexture("_Probe") && mat.GetTexture("_SplitSum") &&
+                mat.GetFloat("_ProbeDiffuse")>.5f,"Ouvinte material "+name);
+            if (name=="Skin" || name=="Fabric")
+                Check(mat.GetTexture("_Surface") && mat.GetFloat("_Strength")>0,"Ouvinte surface "+name);
+        }
+        Debug.Log("Ouvinte check OK: original prefab, five meshes, textures and HDR probe");
         var catalog=house.sound.band.stations;
         int station=Array.FindIndex(catalog,x=>x.id==RadioCampaign.PictureStation);
         Check(station>=0 && house.pictures.Length==RadioCampaign.Pictures.Count,"incomplete scene");
