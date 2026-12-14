@@ -142,8 +142,12 @@ static class CampaignReview
             Require(!game.BreathHeard && !game.StepsHeard && !game.MarkBreathHeard(),"early bathroom manifestation");
             Require(game.MarkStepsHeard() && !game.MarkStepsHeard(),"steps once");
             Require(!game.RecordSpiritSighting(),"spirit before narrative");
+            // The clue now accepts clear off-center reception. Use a genuinely weak
+            // signal to verify interruption, rather than the old exact-lock offset.
+            float weak=mhz+catalog[index].tolerance+(catalog[index].halfWidth-catalog[index].tolerance)*.9f;
+            Require(catalog[index].Reception(weak,mhz)<.85f,"weak interruption fixture");
             game.Sample(mhz,true,2.95f);
-            game.Sample(mhz+.09f,true,.5f);
+            Require(!game.Sample(weak,true,.5f) && game.Progress==RadioCampaign.Step.Listening,"weak signal interrupts listening");
             game.Sample(mhz,true,2.95f);
             game.Sample(mhz,false,.1f);
             game.Sample(mhz,true,2.95f);
