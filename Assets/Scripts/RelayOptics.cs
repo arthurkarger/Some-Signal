@@ -109,7 +109,7 @@ public sealed class RelayOptics : MonoBehaviour
         // global GL.invertCulling. All room geometry lies above the floor plane.
         mirror.transform.SetPositionAndRotation(Vector3.Scale(tr.position,Flip),
             Quaternion.LookRotation(Vector3.Scale(tr.forward,Flip),-Vector3.Scale(tr.up,Flip)));
-        mirror.cullingMask = source.cullingMask & ~floor.value;
+        mirror.cullingMask = source.cullingMask & ~floor.value & ~(1 << PeripheralSpirit.Layer);
         mirror.nearClipPlane = source.nearClipPlane;
         mirror.farClipPlane = source.farClipPlane;
         mirror.aspect = source.aspect;

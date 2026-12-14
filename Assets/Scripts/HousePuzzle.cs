@@ -39,7 +39,7 @@ public sealed class HousePuzzle : MonoBehaviour
         Restore(sound.Campaign);
         paranormal=new ParanormalAudio(this);
         var walk=GetComponent<CorridorWalk>();
-        if (walk && walk.view) spirit=new PeripheralSpirit(this,walk,spiritModel, optics);
+        if (walk && walk.view) spirit=new PeripheralSpirit(this,walk,spiritModel);
     }
 
     void OnDestroy()

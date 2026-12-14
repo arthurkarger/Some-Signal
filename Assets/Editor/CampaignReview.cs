@@ -168,14 +168,17 @@ static class CampaignReview
             Require(next.Progress==RadioCampaign.Step.Listening && !next.BathOpen && !next.OfficeOpen,"fresh puzzle");
             Require(!next.BreathHeard && !next.StepsHeard,"new campaign resets manifestations");
             Require(game.SpiritSightings==3 && next.SpiritSightings==0,"spirit persistence and reset");
-            Require(PeripheralSpiritRules.InPeripheral(30f,.87f) &&
-                PeripheralSpiritRules.InPeripheral(-30f,.13f) &&
-                !PeripheralSpiritRules.InPeripheral(0f,.5f) &&
-                !PeripheralSpiritRules.InPeripheral(50f,1.05f),"peripheral window");
-            Require(PeripheralSpiritRules.ShouldVanish(30f,27f,.84f) &&
-                PeripheralSpiritRules.ShouldVanish(-30f,-27f,.16f) &&
-                !PeripheralSpiritRules.ShouldVanish(30f,31f,.89f) &&
-                PeripheralSpiritRules.ShouldVanish(30f,30f,1.01f),"spirit gaze response");
+            Require(PeripheralSpiritRules.Behind(Vector3.forward,Vector3.back*2) &&
+                PeripheralSpiritRules.Behind(new Vector3(0,1,1),new Vector3(1,-1,-2)) &&
+                !PeripheralSpiritRules.Behind(Vector3.forward,Vector3.right*2) &&
+                !PeripheralSpiritRules.Behind(Vector3.forward,Vector3.forward*2) &&
+                !PeripheralSpiritRules.Behind(Vector3.forward,Vector3.back),"behind player only");
+            // A Unity projection matrix looks down negative Z in view space.
+            var planes=GeometryUtility.CalculateFrustumPlanes(Matrix4x4.Perspective(90f,1f,.05f,10f));
+            Require(!PeripheralSpiritRules.EntersView(planes,new Bounds(Vector3.forward*2,Vector3.one)) &&
+                PeripheralSpiritRules.EntersView(planes,new Bounds(Vector3.back*2,Vector3.one)) &&
+                PeripheralSpiritRules.EntersView(planes,new Bounds(new Vector3(2.2f,0,-2),Vector3.one)),
+                "hide even on partial entry");
             Debug.Log("Puzzle check OK: 512 old saves, five pictures, uninterrupted time, wrong channel, power, pause, reload, key, doors and manifestation persistence");
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir,true); }
