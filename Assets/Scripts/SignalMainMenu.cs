@@ -16,7 +16,8 @@ public sealed class SignalMainMenu : MonoBehaviour
     GUIStyle title,button,body,small;
     struct Mote { public float x,y,speed,drift,size,phase,alpha; }
     readonly Mote[] motes=new Mote[44];
-    bool loading;
+    bool loading,hasSave;
+    static readonly string[] Labels={"CONTINUAR","NOVO JOGO","CONFIGURAÇÕES","CRÉDITOS","SAIR"};
     string error="";
     float volume,sensitivity;
     int selected;
@@ -38,7 +39,8 @@ public sealed class SignalMainMenu : MonoBehaviour
         volume=Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey,1f));
         sensitivity=Mathf.Clamp(PlayerPrefs.GetFloat(SensitivityKey,1f),.5f,1.6f);
         AudioListener.volume=volume;
-        selected=store.HasSave?0:1;
+        hasSave=store.HasSave;
+        selected=hasSave?0:1;
         MakeTextures();
         var rng=new System.Random(478);
         float R()=> (float)rng.NextDouble();
@@ -100,9 +102,12 @@ public sealed class SignalMainMenu : MonoBehaviour
         if(page!=Page.Main)return;
         if(Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S))
             selected=(selected+1)%5;
+        if(!hasSave && selected==0)selected=1;
         if(Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W))
+            {
             selected=(selected+4)%5;
-        if(!store.HasSave && selected==0) selected=1;
+            if(!hasSave && selected==0)selected=4;
+        }
         if(Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) Choose(selected);
     }
 
@@ -176,11 +181,10 @@ public sealed class SignalMainMenu : MonoBehaviour
         if(loading)GUI.Label(new Rect(40,178,300,40),"CARREGANDO...",body);
         else if(page==Page.Main)
         {
-            string[] labels={"CONTINUAR","NOVO JOGO","CONFIGURAÇÕES","CRÉDITOS","SAIR"};
-            for(int i=0;i<labels.Length;i++)
+            for(int i=0;i<Labels.Length;i++)
             {
-                GUI.enabled=i!=0 || store.HasSave;
-                if(Item(new Rect(40,165+i*30,240,29),labels[i],i==selected))Choose(i);
+                GUI.enabled=i!=0 || hasSave;
+                if(Item(new Rect(40,165+i*30,240,29),Labels[i],i==selected))Choose(i);
             }
             GUI.enabled=true;
         }
@@ -245,6 +249,7 @@ public sealed class SignalMainMenu : MonoBehaviour
         catch(Exception e)
         {
             loading=false;
+            hasSave=store.HasSave;
             error="Não foi possível iniciar. Verifique o armazenamento e tente novamente.";
             Debug.LogError("Menu campaign start failed: "+e,this);
         }
