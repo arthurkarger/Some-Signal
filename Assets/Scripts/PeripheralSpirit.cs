@@ -41,6 +41,7 @@ internal sealed class PeripheralSpirit
     readonly Plane[] planes=new Plane[6];
     readonly Renderer[] meshes;
     readonly GameObject root;
+    readonly AudioSource breathing;
     float eligibleTime, cooldown, scan, unseenTime, seenTime;
     Vector3 anchor;
     bool showing, seen;
@@ -87,6 +88,28 @@ internal sealed class PeripheralSpirit
         foreach (var light in body.GetComponentsInChildren<Light>(true)) light.enabled=false;
         foreach (var cam in body.GetComponentsInChildren<Camera>(true)) cam.enabled=false;
         foreach (var animator in body.GetComponentsInChildren<Animator>(true)) animator.enabled=false;
+        // A separate source follows the spirit, not the player or the camera.
+        // The dedicated mono clip takes priority; use an existing breath until it is imported.
+        var breathClip=Resources.Load<AudioClip>("Audio/SpiritBreath");
+        bool dedicated=breathClip!=null;
+        if (!breathClip) breathClip=Resources.Load<AudioClip>("Audio/ParanormalBreath1");
+        if (!breathClip) breathClip=Resources.Load<AudioClip>("Audio/ParanormalBreath2");
+        if (breathClip)
+        {
+            var emitter=new GameObject("Spirit breathing");
+            emitter.transform.SetParent(root.transform,false);
+            emitter.transform.localPosition=Vector3.up*1.48f;
+            breathing=emitter.AddComponent<AudioSource>();
+            breathing.clip=breathClip;
+            breathing.playOnAwake=false;
+            breathing.loop=false;
+            breathing.spatialBlend=1f;
+            breathing.dopplerLevel=0f;
+            breathing.rolloffMode=AudioRolloffMode.Linear;
+            breathing.minDistance=.9f;
+            breathing.maxDistance=6f;
+            breathing.volume=dedicated ? .28f : .16f;
+        }
         Reset();
     }
 
@@ -184,6 +207,7 @@ internal sealed class PeripheralSpirit
             showing=true;
             seen=false;
             unseenTime=seenTime=0;
+            if (breathing) breathing.Play();
             return;
         }
     }
@@ -192,6 +216,7 @@ internal sealed class PeripheralSpirit
     {
         bool wasSeen=seen;
         showing=seen=false;
+        if (breathing) breathing.Stop();
         if (root) root.SetActive(false);
         eligibleTime=scan=unseenTime=seenTime=0;
         cooldown=wasSeen?Random.Range(24f,42f):Random.Range(4f,7f);
@@ -205,6 +230,7 @@ internal sealed class PeripheralSpirit
 
     public void Dispose()
     {
+        if (breathing) breathing.Stop();
         if (root) Object.Destroy(root);
     }
 }
