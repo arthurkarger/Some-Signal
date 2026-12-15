@@ -48,17 +48,16 @@ internal sealed class PeripheralSpirit
     Vector3 anchor;
     bool showing, seen, firstSighting;
     float flickerTime=-1f;
-    // Aggressive, irregular brownouts: abrupt cuts, brief near-black holds
-    // and uneven recoveries. Keep the cadence below three flashes per second.
-    static readonly float[] FlickerTimes={
-        0f,.09f,.25f,.41f,.65f,.75f,.91f,1.13f,
-        1.50f,1.59f,1.82f,2.04f,2.37f,2.47f,2.67f,2.86f,
-        3.16f,3.25f,3.49f,3.72f,4.02f,4.14f,4.41f,4.65f,5f
+    // Hard electrical cuts, not a fade. Short irregular outages with recovery
+    // to the original level only; fewer than three cycles in any rolling second.
+    static readonly float[] FlickerStarts={
+        0f,.46f,.99f,1.48f,2.06f,2.57f,3.13f,3.73f,4.38f
+    };
+    static readonly float[] FlickerEnds={
+        .11f,.60f,1.08f,1.65f,2.17f,2.72f,3.24f,3.91f,4.54f
     };
     static readonly float[] FlickerDims={
-        0f,.96f,.96f,.04f,.04f,.83f,.83f,.02f,
-        .02f,.98f,.98f,.12f,.12f,.91f,.91f,.03f,
-        .03f,.97f,.97f,.10f,.10f,.94f,.94f,.25f,0f
+        .94f,.86f,.95f,.91f,.96f,.87f,.95f,.92f,.96f
     };
 
     void TickFlicker(float dt)
@@ -66,10 +65,14 @@ internal sealed class PeripheralSpirit
         if (flickerTime<0f || !house.circuit || !Application.isFocused || AudioListener.pause || dt<=0f) return;
         flickerTime+=dt;
         if (flickerTime>=5f) { StopFlicker(); return; }
-        int i=1;
-        while (flickerTime>FlickerTimes[i]) i++;
-        float t=Mathf.InverseLerp(FlickerTimes[i-1],FlickerTimes[i],flickerTime);
-        house.circuit.SetSpiritDim(Mathf.SmoothStep(FlickerDims[i-1],FlickerDims[i],t));
+        float dim=0f;
+        for (int i=0;i<FlickerStarts.Length;i++)
+            if (flickerTime>=FlickerStarts[i] && flickerTime<FlickerEnds[i])
+            {
+                dim=FlickerDims[i];
+                break;
+            }
+        house.circuit.SetSpiritDim(dim);
     }
 
     void StopFlicker()
@@ -287,7 +290,11 @@ internal sealed class PeripheralSpirit
         ResetTremor();
         if (breathing) breathing.Stop();
         if (root) root.SetActive(false);
-        if (trigger) flickerTime=0f;
+        if (trigger)
+        {
+            flickerTime=0f;
+            if (house.circuit) house.circuit.SetSpiritDim(FlickerDims[0]);
+        }
         eligibleTime=scan=unseenTime=seenTime=0;
         cooldown=wasSeen?Random.Range(24f,42f):Random.Range(4f,7f);
     }
