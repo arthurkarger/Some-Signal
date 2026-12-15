@@ -4,6 +4,7 @@
         { "id":"costa", "kind":"Narrative", "halfWidth":0.45, "tolerance":0.05, "gain":0.66, "clip":"Costa" },
         { "id":"vale",  "kind":"Secret",    "halfWidth":0.62, "tolerance":0.05, "gain":0.68, "clip":"Vale" },
         { "id":"serra", "kind":"Cursed",    "halfWidth":0.51, "tolerance":0.05, "gain":0.70, "clip":"Serra" },
-        { "id":"canvas","kind":"Narrative", "halfWidth":0.52, "tolerance":0.08, "gain":0.69, "clip":"CanvasSong" }
+        { "id":"canvas","kind":"Narrative", "halfWidth":0.52, "tolerance":0.08, "gain":0.69, "clip":"CanvasSong" },
+        { "id":"ballerina","kind":"Secret", "halfWidth":0.45, "tolerance":0.05, "gain":0.66, "clip":"Ballerina", "condition":"bathroom-unlocked" }
     ]
 }

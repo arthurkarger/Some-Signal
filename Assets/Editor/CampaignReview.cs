@@ -80,7 +80,7 @@ static class CampaignReview
             for(int i=0;i<original.Count;i++)
             {
                 int j=original.Count-1-i;
-                Require(original.Center(i)==reloaded.Center(j) && reloaded.Exposure(j)==i+1,"save by station ID");
+                Require(original.Center(i)==reloaded.Center(j) && reloaded.Exposure(j)==(original.Station(i).id==RadioCampaign.BallerinaStation ? 0 : i+1),"save by station ID");
             }
             string file=Path.Combine(dir,"radio-campaign.json");
             File.WriteAllText(file,"{}");
@@ -104,7 +104,8 @@ static class CampaignReview
     {
         int index=Array.FindIndex(catalog,s=>s.id==RadioCampaign.PictureStation);
         Require(index>=0 && catalog[index].kind==FmBand.Kind.Narrative,"picture programme");
-        var v1=Array.FindAll(catalog,s=>s.id!=RadioCampaign.PictureStation);
+        int ballerina=Array.FindIndex(catalog,s=>s.id==RadioCampaign.BallerinaStation);
+        var v1=Array.FindAll(catalog,s=>s.id!=RadioCampaign.PictureStation && s.id!=RadioCampaign.BallerinaStation);
         var frames=new System.Collections.Generic.HashSet<string>();
         for (int n=1;n<=512;n++)
         {
@@ -138,6 +139,11 @@ static class CampaignReview
                 game=store.Open(catalog);
                 Require(game.Progress==expected && game.Picture==id && game.Center(index)==mhz,"checkpoint "+expected);
             };
+            if (ballerina>=0)
+            {
+                game.Sample(game.Center(ballerina),true,1);
+                Require(!game.Available(ballerina) && game.Strength==0 && game.Exposure(ballerina)==0,"ballerina locked before puzzle");
+            }
             Require(!game.Detach(id) && !game.Collect() && !game.RecordDoors(false,true),"early use");
             Require(!game.BreathHeard && !game.StepsHeard && !game.MarkBreathHeard(),"early bathroom manifestation");
             Require(game.MarkStepsHeard() && !game.MarkStepsHeard(),"steps once");
@@ -163,6 +169,7 @@ static class CampaignReview
             Reload(RadioCampaign.Step.Fallen);
             Require(!game.RecordDoors(true,true) && game.Collect() && !game.Collect(),"collect");
             Reload(RadioCampaign.Step.Collected);
+            if (ballerina>=0) Require(!game.Available(ballerina),"key alone does not unlock music");
             Require(game.RecordDoors(true,true),"unlock");
             Reload(RadioCampaign.Step.Unlocked);
             Require(game.OfficeOpen && game.BathOpen,"open states");
@@ -172,9 +179,30 @@ static class CampaignReview
             game.RecordDoors(false,false);
             Reload(RadioCampaign.Step.Unlocked);
             Require(!game.OfficeOpen && !game.BathOpen,"closed states");
+            if (ballerina>=0)
+            {
+                game.Sample(game.Center(ballerina),true,1);
+                Require(game.Available(ballerina) && game.Receiving==ballerina && game.Strength==1,
+                    "ballerina available after unlock and door close");
+                var rows=new System.Collections.Generic.List<RadioCampaign.Assignment>();
+                for(int i=0;i<game.Count;i++)
+                    if(i!=ballerina) rows.Add(new RadioCampaign.Assignment{id=game.Station(i).id,
+                        hundredKHz=(int)Math.Round(game.Center(i)*10),exposureSeconds=game.Exposure(i)});
+                var previous=new RadioCampaign.Snapshot{version=RadioCampaign.Version,seed=game.Seed,stations=rows.ToArray(),
+                    clue=new RadioCampaign.Clue{picture=game.Picture,step=game.Progress,officeOpen=game.OfficeOpen,
+                    bathOpen=game.BathOpen,breathHeard=game.BreathHeard,stepsHeard=game.StepsHeard,
+                    spiritSightings=game.SpiritSightings,confirmedSpiritSightings=true}};
+                var restored=RadioCampaign.Restore(catalog,previous);
+                Require(restored.Dirty && restored.Progress==RadioCampaign.Step.Unlocked &&
+                    restored.Available(ballerina) && restored.Seed==game.Seed,"ballerina migration retains unlock");
+                for(int i=0;i<game.Count;i++)
+                    if(i!=ballerina) Require(restored.Center(i)==game.Center(i) &&
+                        restored.Exposure(i)==game.Exposure(i),"ballerina migration retains old channels");
+            }
             Require(game.BreathHeard && game.StepsHeard && !game.MarkBreathHeard(),"manifestations persist");
             var next=store.NewCampaign(catalog);
             Require(next.Progress==RadioCampaign.Step.Listening && !next.BathOpen && !next.OfficeOpen,"fresh puzzle");
+            if (ballerina>=0) Require(!next.Available(ballerina),"new campaign locks ballerina");
             Require(!next.BreathHeard && !next.StepsHeard,"new campaign resets manifestations");
             Require(game.SpiritSightings==3 && next.SpiritSightings==0,"spirit persistence and reset");
             Require(PeripheralSpiritRules.Behind(Vector3.forward,Vector3.back*2) &&

@@ -6,6 +6,8 @@ using System.IO;
 public sealed partial class RadioCampaign
 {
     public const int Version=2;
+    public const string BallerinaStation="ballerina";
+    public const string BathroomCondition="bathroom-unlocked";
     const int First=(int)(FmBand.Low*10), Last=(int)(FmBand.High*10);
     const int Guard=1; // Leave at least 100 kHz of silence between reception skirts.
 
@@ -124,7 +126,12 @@ public sealed partial class RadioCampaign
             seed==Guid.Empty || saved.stations==null)
             throw new InvalidDataException("Invalid FM campaign header or catalog");
         bool legacy=saved.version==1;
-        if (legacy) saved=Upgrade(stations,saved,seed);
+        int ballerina=Array.FindIndex(stations,s=>s.id==BallerinaStation);
+        if (legacy) saved=Upgrade(ballerina<0 ? stations : Array.FindAll(stations,s=>s.id!=BallerinaStation),saved,seed);
+        bool added=ballerina>=0 && saved.version==Version &&
+            saved.stations.Length==stations.Length-1 &&
+            !Array.Exists(saved.stations,row=>row!=null && row.id==BallerinaStation);
+        if (added) saved=AddBallerina(stations,saved,seed,ballerina);
         if (saved.version!=Version || saved.stations.Length!=stations.Length || saved.clue==null ||
             Array.IndexOf(Candidates,saved.clue.picture)<0 || saved.clue.step<Step.Listening ||
             saved.clue.step>Step.Unlocked || (saved.clue.bathOpen && saved.clue.step!=Step.Unlocked))
@@ -143,7 +150,36 @@ public sealed partial class RadioCampaign
                     throw new InvalidDataException("Overlapping FM assignments");
             ordered[i]=new Assignment{id=def.id,hundredKHz=row.hundredKHz,exposureSeconds=row.exposureSeconds};
         }
-        return new RadioCampaign(stations,ordered,saved.seed,saved.clue){Dirty=legacy || !saved.clue.confirmedSpiritSightings};
+        return new RadioCampaign(stations,ordered,saved.seed,saved.clue){Dirty=legacy || added || !saved.clue.confirmedSpiritSightings};
+    }
+
+    // Keep every existing frequency and all progress when adding the new programme.
+    static Snapshot AddBallerina(FmBand.Station[] stations,Snapshot saved,Guid seed,int index)
+    {
+        int radius=Radius(stations[index]);
+        var free=new List<int>();
+        foreach(var row in saved.stations)
+        {
+            if (row==null || Array.FindIndex(stations,s=>s.id==row.id)<0)
+                throw new InvalidDataException("Invalid existing FM assignment");
+        }
+        for (int center=First+radius;center<=Last-radius;center++)
+        {
+            bool fits=true;
+            foreach (var row in saved.stations)
+            {
+                int other=Array.FindIndex(stations,s=>s.id==row.id);
+                if (Math.Abs((long)center-row.hundredKHz)<radius+Radius(stations[other])+Guard)
+                { fits=false; break; }
+            }
+            if (fits) free.Add(center);
+        }
+        if (free.Count==0) throw new InvalidDataException("No free FM slot for ballerina");
+        var rows=new Assignment[stations.Length];
+        saved.stations.CopyTo(rows,0);
+        rows[rows.Length-1]=new Assignment{id=BallerinaStation,
+            hundredKHz=free[new Sequence(seed,0x62616c6c6572696eUL).Next(free.Count)]};
+        return new Snapshot{version=Version,seed=saved.seed,stations=rows,clue=saved.clue};
     }
 
     internal Snapshot Data => new Snapshot{version=Version,seed=Seed,stations=channels,clue=clue};
@@ -155,6 +191,8 @@ public sealed partial class RadioCampaign
     public bool Available(int i)
     {
         string key=catalog[i].condition;
+        if (catalog[i].id==BallerinaStation || key==BathroomCondition)
+            return Progress==Step.Unlocked;
         return string.IsNullOrEmpty(key) || (ConditionMet!=null && ConditionMet(key));
     }
 
