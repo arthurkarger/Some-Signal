@@ -34,6 +34,8 @@ static class RadioReview
             Check(laugh && laugh.samples>0 && laugh.channels==1 && laugh.length>0,
                 "missing or invalid mono laughter: "+name);
         }
+        var panic=Resources.Load<AudioClip>("Audio/PlayerPanicBreath");
+        Check(panic && panic.samples>0 && panic.length>0,"missing or invalid player panic breathing");
         CampaignReview.Run(plan);
         foreach (var station in plan)
         {
