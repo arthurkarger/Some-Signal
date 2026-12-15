@@ -41,48 +41,12 @@ internal sealed class PeripheralSpirit
     readonly Plane[] planes=new Plane[6];
     readonly Renderer[] meshes;
     readonly GameObject root;
-    readonly AudioSource breathing, playerPanic;
+    readonly AudioSource breathing;
     readonly Transform tremorPivot;
     float tremorTime, tremorPhase;
     float eligibleTime, cooldown, scan, unseenTime, seenTime;
     Vector3 anchor;
-    bool showing, seen, firstSighting;
-    float flickerTime=-1f;
-    // Hard electrical cuts, not a fade. Short irregular outages with recovery
-    // to the original level only; fewer than three cycles in any rolling second.
-    static readonly float[] FlickerStarts={
-        0f,.46f,1.02f,1.48f,2.06f,2.57f,3.13f,3.73f,4.38f,
-        4.93f,5.44f,5.98f,6.49f,7.04f,7.56f,8.11f,8.63f,9.18f,9.73f
-    };
-    static readonly float[] FlickerEnds={
-        .11f,.60f,1.12f,1.65f,2.17f,2.72f,3.24f,3.91f,4.54f,
-        5.05f,5.62f,6.08f,6.63f,7.16f,7.73f,8.21f,8.77f,9.29f,9.91f
-    };
-    static readonly float[] FlickerDims={
-        .94f,.86f,.95f,.91f,.96f,.87f,.95f,.92f,.96f,
-        .88f,.96f,.91f,.94f,.87f,.95f,.90f,.96f,.89f,.95f
-    };
-
-    void TickFlicker(float dt)
-    {
-        if (flickerTime<0f || !house.circuit || !Application.isFocused || AudioListener.pause || dt<=0f) return;
-        flickerTime+=dt;
-        if (flickerTime>=10f) { StopFlicker(); return; }
-        float dim=0f;
-        for (int i=0;i<FlickerStarts.Length;i++)
-            if (flickerTime>=FlickerStarts[i] && flickerTime<FlickerEnds[i])
-            {
-                dim=FlickerDims[i];
-                break;
-            }
-        house.circuit.SetSpiritDim(dim);
-    }
-
-    void StopFlicker()
-    {
-        flickerTime=-1f;
-        if (house.circuit) house.circuit.SetSpiritDim(0f);
-    }
+    bool showing, seen;
 
     public PeripheralSpirit(HousePuzzle house,CorridorWalk walk,GameObject model)
     {
@@ -154,20 +118,6 @@ internal sealed class PeripheralSpirit
             // Keep the breath barely audible, beneath the room ambience.
             breathing.volume=dedicated ? .055f : .032f;
         }
-        // This is the player's own breath, not a sound coming from the apparition.
-        var panicClip=Resources.Load<AudioClip>("Audio/PlayerPanicBreath");
-        if (panicClip)
-        {
-            var emitter=new GameObject("Player panic breathing");
-            emitter.transform.SetParent(camera.transform,false);
-            playerPanic=emitter.AddComponent<AudioSource>();
-            playerPanic.clip=panicClip;
-            playerPanic.playOnAwake=false;
-            playerPanic.loop=false;
-            playerPanic.spatialBlend=0f;
-            playerPanic.dopplerLevel=0f;
-            playerPanic.volume=.85f;
-        }
         Reset();
     }
 
@@ -228,10 +178,6 @@ internal sealed class PeripheralSpirit
     {
         if (!root || !camera) return;
         float dt=Time.deltaTime;
-        TickFlicker(dt);
-        if (playerPanic && playerPanic.isPlaying &&
-            (!Application.isFocused || AudioListener.pause || dt<=0f))
-            playerPanic.Stop();
         bool valid=game!=null && Application.isFocused && !AudioListener.pause && dt>0 &&
             Inside(walk.transform.position) && (!walk.receiver || !walk.receiver.Inspecting);
         if (showing)
@@ -256,7 +202,6 @@ internal sealed class PeripheralSpirit
                 // Charge only an encounter that actually reaches the player's view.
                 if (!game.RecordSpiritSighting()) { Hide(); return; }
                 seen=true;
-                firstSighting=game.SpiritSightings==1;
                 seenTime=0f;
                 house.sound.Checkpoint();
             }
@@ -301,43 +246,26 @@ internal sealed class PeripheralSpirit
         }
     }
 
-    void Hide(bool allowFlicker=true)
+    void Hide()
     {
         bool wasSeen=seen;
-        bool trigger=allowFlicker && seen && firstSighting;
-        firstSighting=false;
         showing=seen=false;
         ResetTremor();
         if (breathing) breathing.Stop();
         if (root) root.SetActive(false);
-        if (trigger)
-        {
-            flickerTime=0f;
-            if (house.circuit) house.circuit.SetSpiritDim(FlickerDims[0]);
-            if (playerPanic && Application.isFocused && !AudioListener.pause && Time.deltaTime>0f)
-                playerPanic.Play();
-        }
         eligibleTime=scan=unseenTime=seenTime=0;
         cooldown=wasSeen?Random.Range(24f,42f):Random.Range(4f,7f);
     }
 
     public void Reset()
     {
-        Hide(false);
-        if (playerPanic) playerPanic.Stop();
-        StopFlicker();
+        Hide();
         cooldown=Random.Range(4f,9f);
     }
 
     public void Dispose()
     {
-        StopFlicker();
         if (breathing) breathing.Stop();
-        if (playerPanic)
-        {
-            playerPanic.Stop();
-            Object.Destroy(playerPanic.gameObject);
-        }
         if (root) Object.Destroy(root);
     }
 }
