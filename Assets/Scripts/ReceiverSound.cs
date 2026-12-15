@@ -66,7 +66,78 @@ public sealed class ReceiverSound : MonoBehaviour
     Voice staticVoice, beat;
     float lastDb=float.NaN;
     bool running,wasActive;
-    AudioSource progressSound;
+    AudioSource progressSound, ballerinaLaugh;
+    AudioLowPassFilter laughFilter;
+    AudioClip[] laughClips;
+    float laughDelay, laughGain;
+    int lastLaugh=-1;
+    int ballerinaIndex=-1;
+
+    void PrepareBallerinaLaugh()
+    {
+        ballerinaIndex=System.Array.FindIndex(band.stations,s=>s.id==RadioCampaign.BallerinaStation);
+        if (ballerinaIndex<0) return;
+        var clips=new System.Collections.Generic.List<AudioClip>();
+        foreach (string name in new[]{"BallerinaLaugh1","BallerinaLaugh2"})
+        {
+            var clip=Resources.Load<AudioClip>("Audio/"+name);
+            if (clip && clip.samples>0) clips.Add(clip);
+        }
+        laughClips=clips.ToArray();
+        if (laughClips.Length==0) return;
+        var emitter=new GameObject("Ballerina broadcast laughter");
+        emitter.transform.SetParent(transform,false);
+        ballerinaLaugh=emitter.AddComponent<AudioSource>();
+        ballerinaLaugh.outputAudioMixerGroup=bus;
+        ballerinaLaugh.playOnAwake=false;
+        ballerinaLaugh.loop=false;
+        ballerinaLaugh.spatialBlend=1;
+        ballerinaLaugh.dopplerLevel=0;
+        ballerinaLaugh.minDistance=.68f;
+        ballerinaLaugh.maxDistance=14;
+        ballerinaLaugh.spread=28;
+        laughFilter=emitter.AddComponent<AudioLowPassFilter>();
+        laughFilter.lowpassResonanceQ=1;
+        ResetBallerinaLaugh();
+    }
+
+    void ResetBallerinaLaugh()
+    {
+        if (ballerinaLaugh) ballerinaLaugh.Stop();
+        laughDelay=Random.Range(15f,45f);
+        lastLaugh=-1;
+    }
+
+    void TickBallerinaLaugh(float dt,float amplitude,float pass)
+    {
+        if (!ballerinaLaugh) return;
+        bool tuned=dt>0 && radio.Powered && radio.Volume>.05f &&
+            Campaign.Progress==RadioCampaign.Step.Unlocked && Campaign.Receiving==ballerinaIndex &&
+            Campaign.Strength>=.78f && programs[ballerinaIndex]!=null && programs[ballerinaIndex].Audible;
+        if (!tuned)
+        {
+            if (ballerinaLaugh.isPlaying) ballerinaLaugh.Stop();
+            return;
+        }
+        float signal=Campaign.Strength;
+        if (!ballerinaLaugh.isPlaying)
+        {
+            laughDelay-=dt;
+            if (laughDelay>0) return;
+            int index=Random.Range(0,laughClips.Length);
+            if (laughClips.Length>1 && index==lastLaugh) index=(index+1)%laughClips.Length;
+            lastLaugh=index;
+            ballerinaLaugh.clip=laughClips[index];
+            ballerinaLaugh.pitch=Random.Range(.97f,1.03f);
+            laughGain=Random.Range(.43f,.60f);
+            laughDelay=Random.Range(35f,90f);
+            ballerinaLaugh.volume=amplitude*laughGain*Mathf.Sqrt(signal);
+            laughFilter.cutoffFrequency=Mathf.Lerp(490,Mathf.Lerp(1100,4500,signal),pass);
+            ballerinaLaugh.Play();
+        }
+        ballerinaLaugh.volume=amplitude*laughGain*Mathf.Sqrt(signal);
+        laughFilter.cutoffFrequency=Mathf.Lerp(490,Mathf.Lerp(1100,4500,signal),pass);
+    }
     public event System.Action<RadioCampaign> CampaignChanged;
     public const string GainParameter="ReceiverGain";
 
@@ -128,6 +199,7 @@ public sealed class ReceiverSound : MonoBehaviour
         }
         staticVoice=new Voice(this,hiss);
         beat=new Voice(this,flutter);
+        PrepareBallerinaLaugh();
     }
 
     // Only the explicit start of a new campaign may replace a saved seed.
@@ -138,6 +210,7 @@ public sealed class ReceiverSound : MonoBehaviour
         var next=store.NewCampaign(band.stations);
         Campaign.Sample(radio.Frequency,false,0);
         Campaign=next;
+        ResetBallerinaLaugh();
         CampaignChanged?.Invoke(next);
         pendingSeconds=0;
     }
@@ -160,12 +233,14 @@ public sealed class ReceiverSound : MonoBehaviour
 
     void Interrupt()
     {
+        if (ballerinaLaugh) ballerinaLaugh.Stop();
         Campaign?.Sample(0,false,0);
         Checkpoint();
     }
 
     void OnDisable()
     {
+        if (ballerinaLaugh) ballerinaLaugh.Stop();
         if (Campaign!=null) Campaign.Sample(0,false,0);
         Checkpoint();
         if (programs==null) return;
@@ -224,6 +299,7 @@ public sealed class ReceiverSound : MonoBehaviour
                 Mathf.Lerp(490,Mathf.Lerp(1100,5700,signal),pass),fade);
             running|=programs[i].Audible;
         }
+        TickBallerinaLaugh(dt,amplitude,pass);
         FmBand.Noise(best,out float white,out float interference);
         staticVoice.Mix(amplitude*white,Mathf.Lerp(520,6100,pass),fade);
         beat.Mix(amplitude*interference,Mathf.Lerp(450,3100,pass),fade);
