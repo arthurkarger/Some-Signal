@@ -51,10 +51,10 @@ internal sealed class PeripheralSpirit
     // Hard electrical cuts, not a fade. Short irregular outages with recovery
     // to the original level only; fewer than three cycles in any rolling second.
     static readonly float[] FlickerStarts={
-        0f,.46f,.99f,1.48f,2.06f,2.57f,3.13f,3.73f,4.38f
+        0f,.46f,1.02f,1.48f,2.06f,2.57f,3.13f,3.73f,4.38f
     };
     static readonly float[] FlickerEnds={
-        .11f,.60f,1.08f,1.65f,2.17f,2.72f,3.24f,3.91f,4.54f
+        .11f,.60f,1.12f,1.65f,2.17f,2.72f,3.24f,3.91f,4.54f
     };
     static readonly float[] FlickerDims={
         .94f,.86f,.95f,.91f,.96f,.87f,.95f,.92f,.96f
