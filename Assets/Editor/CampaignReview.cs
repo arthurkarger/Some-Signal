@@ -106,6 +106,7 @@ static class CampaignReview
         Require(index>=0 && catalog[index].kind==FmBand.Kind.Narrative,"picture programme");
         int ballerina=Array.FindIndex(catalog,s=>s.id==RadioCampaign.BallerinaStation);
         var v1=Array.FindAll(catalog,s=>s.id!=RadioCampaign.PictureStation && s.id!=RadioCampaign.BallerinaStation);
+        var v2=Array.FindAll(catalog,s=>s.id!=RadioCampaign.BallerinaStation);
         var frames=new System.Collections.Generic.HashSet<string>();
         for (int n=1;n<=512;n++)
         {
@@ -123,6 +124,35 @@ static class CampaignReview
             }
             Require(loaded.Picture==RadioCampaign.Create(catalog,seed).Picture && loaded.Dirty,"v1 picture");
             frames.Add(loaded.Picture);
+            if (ballerina>=0)
+            {
+                // Recreate actual five-channel saves, not merely six-channel saves with a row removed.
+                var previous=RadioCampaign.Create(v2,seed);
+                int picture=Array.FindIndex(v2,s=>s.id==RadioCampaign.PictureStation);
+                if (n%2==0)
+                {
+                    Require(previous.Sample(previous.Center(picture),true,3),"legacy clue release");
+                    Require(previous.Detach(previous.Picture) && previous.Collect() &&
+                        previous.RecordDoors(false,true) && previous.RecordDoors(false,false),"legacy unlock");
+                }
+                var assignments=new RadioCampaign.Assignment[v2.Length];
+                for(int j=0;j<assignments.Length;j++)
+                    assignments[j]=new RadioCampaign.Assignment{id=v2[j].id,
+                        hundredKHz=(int)Math.Round(previous.Center(j)*10),exposureSeconds=j+.25};
+                var snapshot=new RadioCampaign.Snapshot{version=RadioCampaign.Version,seed=previous.Seed,
+                    stations=assignments,clue=new RadioCampaign.Clue{picture=previous.Picture,step=previous.Progress,
+                        confirmedSpiritSightings=true}};
+                var upgraded=RadioCampaign.Restore(catalog,snapshot);
+                Require(upgraded.Dirty && upgraded.Seed==previous.Seed && upgraded.Picture==previous.Picture &&
+                    upgraded.Progress==previous.Progress && upgraded.Available(ballerina)==(n%2==0),
+                    "legacy five-channel progress");
+                for(int j=0;j<assignments.Length;j++)
+                {
+                    int k=Array.FindIndex(catalog,s=>s.id==assignments[j].id);
+                    Require(upgraded.Center(k)==previous.Center(j) && upgraded.Exposure(k)==j+.25,
+                        "legacy five-channel assignment");
+                }
+            }
         }
         Require(frames.Count==RadioCampaign.Pictures.Count,"unreachable frames");
 

@@ -25,16 +25,19 @@ public static partial class CorridorBuilder
     {
         var schedule=JsonUtility.FromJson<Schedule>(Load<TextAsset>(FM+"Stations.json").text);
         var band=GetOrCreate("CampaignBand.asset",ScriptableObject.CreateInstance<FmBand>);
-        band.stations=schedule.stations.Where(c=>c.id!=RadioCampaign.BallerinaStation ||
-            Resources.Load<AudioClip>("Audio/"+c.clip)!=null).Select(c=>
+        band.stations=schedule.stations.Select(c=>
         {
             if (!Enum.TryParse<FmBand.Kind>(c.kind,out var kind) || !Enum.IsDefined(typeof(FmBand.Kind),kind) ||
                 !(c.gain>0 && c.gain<=1))
                 throw new InvalidDataException("Invalid FM programme "+c.id);
+            var program=(c.id==RadioCampaign.PictureStation || c.id==RadioCampaign.BallerinaStation)
+                ? Resources.Load<AudioClip>("Audio/"+c.clip)
+                : Load<AudioClip>(FM+c.clip+".ogg");
+            // Never silently remove a channel from the saved catalog if its asset fails to import.
+            if (c.id==RadioCampaign.BallerinaStation && (!program || program.samples<=0))
+                throw new InvalidDataException("Missing or invalid Resources/Audio/"+c.clip);
             return new FmBand.Station {id=c.id,kind=kind,condition=c.condition,
-                tolerance=c.tolerance,halfWidth=c.halfWidth,gain=c.gain,
-                program=(c.id==RadioCampaign.PictureStation || c.id==RadioCampaign.BallerinaStation) ? Resources.Load<AudioClip>("Audio/"+c.clip)
-                    : Load<AudioClip>(FM+c.clip+".ogg")};
+                tolerance=c.tolerance,halfWidth=c.halfWidth,gain=c.gain,program=program};
         }).ToArray();
 
         RadioCampaign.Validate(band.stations);

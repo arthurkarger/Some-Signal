@@ -23,6 +23,10 @@ static class RadioReview
         Check(rx.sound.bus.audioMixer.GetFloat(ReceiverSound.GainParameter,out _),"mixer fader");
         var plan=rx.sound.band.stations;
         Check(plan.Length>0 && rx.sound.hiss && rx.sound.flutter && rx.sound.switchClick.clip,"audio assets");
+        int ballerina=Array.FindIndex(plan,s=>s.id==RadioCampaign.BallerinaStation);
+        Check(ballerina>=0 && plan[ballerina].program && plan[ballerina].program.samples>0,
+            "missing ballerina station or audio");
+        Check(plan[ballerina].condition==RadioCampaign.BathroomCondition,"ballerina progression gate");
         CampaignReview.Run(plan);
         foreach (var station in plan)
         {
