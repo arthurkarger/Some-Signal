@@ -44,7 +44,28 @@ internal sealed class PeripheralSpirit
     readonly AudioSource breathing;
     float eligibleTime, cooldown, scan, unseenTime, seenTime;
     Vector3 anchor;
-    bool showing, seen;
+    bool showing, seen, firstSighting;
+    float flickerTime=-1f;
+    // Uneven voltage dips, with smooth recovery and no high-frequency strobe.
+    static readonly float[] FlickerTimes={0f,.35f,.78f,1.28f,1.80f,2.30f,2.87f,3.38f,3.90f,4.46f,5f};
+    static readonly float[] FlickerDims={0f,.48f,.06f,.60f,.12f,.42f,.02f,.54f,.10f,.32f,0f};
+
+    void TickFlicker(float dt)
+    {
+        if (flickerTime<0f || !house.circuit || !Application.isFocused || AudioListener.pause || dt<=0f) return;
+        flickerTime+=dt;
+        if (flickerTime>=5f) { StopFlicker(); return; }
+        int i=1;
+        while (flickerTime>FlickerTimes[i]) i++;
+        float t=Mathf.InverseLerp(FlickerTimes[i-1],FlickerTimes[i],flickerTime);
+        house.circuit.SetSpiritDim(Mathf.SmoothStep(FlickerDims[i-1],FlickerDims[i],t));
+    }
+
+    void StopFlicker()
+    {
+        flickerTime=-1f;
+        if (house.circuit) house.circuit.SetSpiritDim(0f);
+    }
 
     public PeripheralSpirit(HousePuzzle house,CorridorWalk walk,GameObject model)
     {
@@ -147,6 +168,7 @@ internal sealed class PeripheralSpirit
     {
         if (!root || !camera) return;
         float dt=Time.deltaTime;
+        TickFlicker(dt);
         bool valid=game!=null && Application.isFocused && !AudioListener.pause && dt>0 &&
             Inside(walk.transform.position) && (!walk.receiver || !walk.receiver.Inspecting);
         if (showing)
@@ -170,6 +192,7 @@ internal sealed class PeripheralSpirit
                 // Charge only an encounter that actually reaches the player's view.
                 if (!game.RecordSpiritSighting()) { Hide(); return; }
                 seen=true;
+                firstSighting=game.SpiritSightings==1;
                 seenTime=0f;
                 house.sound.Checkpoint();
             }
@@ -212,24 +235,29 @@ internal sealed class PeripheralSpirit
         }
     }
 
-    void Hide()
+    void Hide(bool allowFlicker=true)
     {
         bool wasSeen=seen;
+        bool trigger=allowFlicker && seen && firstSighting;
+        firstSighting=false;
         showing=seen=false;
         if (breathing) breathing.Stop();
         if (root) root.SetActive(false);
+        if (trigger) flickerTime=0f;
         eligibleTime=scan=unseenTime=seenTime=0;
         cooldown=wasSeen?Random.Range(24f,42f):Random.Range(4f,7f);
     }
 
     public void Reset()
     {
-        Hide();
+        Hide(false);
+        StopFlicker();
         cooldown=Random.Range(4f,9f);
     }
 
     public void Dispose()
     {
+        StopFlicker();
         if (breathing) breathing.Stop();
         if (root) Object.Destroy(root);
     }
