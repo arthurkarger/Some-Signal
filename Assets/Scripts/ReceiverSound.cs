@@ -70,6 +70,7 @@ public sealed class ReceiverSound : MonoBehaviour
     AudioLowPassFilter laughFilter;
     AudioClip[] laughClips;
     float laughDelay, laughGain;
+    float ballerinaMusicGain=1f;
     int lastLaugh=-1;
     int ballerinaIndex=-1;
 
@@ -82,6 +83,7 @@ public sealed class ReceiverSound : MonoBehaviour
         {
             var clip=Resources.Load<AudioClip>("Audio/"+name);
             if (clip && clip.samples>0) clips.Add(clip);
+            else Debug.LogWarning("Missing radio laughter clip: "+name,this);
         }
         laughClips=clips.ToArray();
         if (laughClips.Length==0) return;
@@ -104,7 +106,8 @@ public sealed class ReceiverSound : MonoBehaviour
     void ResetBallerinaLaugh()
     {
         if (ballerinaLaugh) ballerinaLaugh.Stop();
-        laughDelay=Random.Range(15f,45f);
+        laughDelay=Random.Range(5f,12f);
+        ballerinaMusicGain=1f;
         lastLaugh=-1;
     }
 
@@ -113,7 +116,8 @@ public sealed class ReceiverSound : MonoBehaviour
         if (!ballerinaLaugh) return;
         bool tuned=dt>0 && radio.Powered && radio.Volume>.05f &&
             Campaign.Progress==RadioCampaign.Step.Unlocked && Campaign.Receiving==ballerinaIndex &&
-            Campaign.Strength>=.78f && programs[ballerinaIndex]!=null && programs[ballerinaIndex].Audible;
+            Campaign.Strength>=(ballerinaLaugh.isPlaying ? .25f : .40f) &&
+            programs[ballerinaIndex]!=null && programs[ballerinaIndex].Audible;
         if (!tuned)
         {
             if (ballerinaLaugh.isPlaying) ballerinaLaugh.Stop();
@@ -129,14 +133,16 @@ public sealed class ReceiverSound : MonoBehaviour
             lastLaugh=index;
             ballerinaLaugh.clip=laughClips[index];
             ballerinaLaugh.pitch=Random.Range(.97f,1.03f);
-            laughGain=Random.Range(.43f,.60f);
-            laughDelay=Random.Range(35f,90f);
+            // Source clips are already quiet; avoid attenuating them twice.
+            laughGain=Random.Range(.84f,.98f);
+            laughDelay=Random.Range(22f,48f);
             ballerinaLaugh.volume=amplitude*laughGain*Mathf.Sqrt(signal);
-            laughFilter.cutoffFrequency=Mathf.Lerp(490,Mathf.Lerp(1100,4500,signal),pass);
+            laughFilter.cutoffFrequency=Mathf.Lerp(490,Mathf.Lerp(1800,5700,signal),pass);
             ballerinaLaugh.Play();
+            if (Debug.isDebugBuild) Debug.Log("Ballerina laughter: "+ballerinaLaugh.clip.name,this);
         }
         ballerinaLaugh.volume=amplitude*laughGain*Mathf.Sqrt(signal);
-        laughFilter.cutoffFrequency=Mathf.Lerp(490,Mathf.Lerp(1100,4500,signal),pass);
+        laughFilter.cutoffFrequency=Mathf.Lerp(490,Mathf.Lerp(1800,5700,signal),pass);
     }
     public event System.Action<RadioCampaign> CampaignChanged;
     public const string GainParameter="ReceiverGain";
@@ -289,17 +295,21 @@ public sealed class ReceiverSound : MonoBehaviour
         float pass=door ? Mathf.Lerp(door.Transmission,1,door.Interior) : 1;
         float amplitude=active ? pass : 0;
         float best=Campaign.Strength;
+        TickBallerinaLaugh(dt,amplitude,pass);
+        // A small, smooth dip in the melody makes the whisper audible without stopping the broadcast.
+        float duckTarget=ballerinaLaugh && ballerinaLaugh.isPlaying ? .72f : 1f;
+        ballerinaMusicGain=Mathf.Lerp(ballerinaMusicGain,duckTarget,1f-Mathf.Exp(-Time.unscaledDeltaTime*8f));
         running=false;
         for (int i=0;i<programs.Length;i++)
         {
             if (programs[i]==null) continue;
             var station=band.stations[i];
             float signal=Campaign.Receiving==i ? best : 0;
-            programs[i].Mix(amplitude*station.gain*Mathf.Sqrt(signal),
+            float musicGain=i==ballerinaIndex ? ballerinaMusicGain : 1f;
+            programs[i].Mix(amplitude*station.gain*Mathf.Sqrt(signal)*musicGain,
                 Mathf.Lerp(490,Mathf.Lerp(1100,5700,signal),pass),fade);
             running|=programs[i].Audible;
         }
-        TickBallerinaLaugh(dt,amplitude,pass);
         FmBand.Noise(best,out float white,out float interference);
         staticVoice.Mix(amplitude*white,Mathf.Lerp(520,6100,pass),fade);
         beat.Mix(amplitude*interference,Mathf.Lerp(450,3100,pass),fade);
