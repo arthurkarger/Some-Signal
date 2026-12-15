@@ -42,6 +42,8 @@ internal sealed class PeripheralSpirit
     readonly Renderer[] meshes;
     readonly GameObject root;
     readonly AudioSource breathing;
+    readonly Transform tremorPivot;
+    float tremorTime, tremorPhase;
     float eligibleTime, cooldown, scan, unseenTime, seenTime;
     Vector3 anchor;
     bool showing, seen, firstSighting;
@@ -107,6 +109,11 @@ internal sealed class PeripheralSpirit
             body.transform.localScale*=scale;
             body.transform.localPosition-=new Vector3(bounds.center.x,bounds.min.y,bounds.center.z)*scale;
         }
+        // The authored FBX is a static mesh. Shake around a floor-level
+        // pivot, keeping the encounter anchor and spatial audio stationary.
+        tremorPivot=new GameObject("Ouvinte tremor pivot").transform;
+        tremorPivot.SetParent(root.transform,false);
+        body.transform.SetParent(tremorPivot,false);
         foreach (var collider in body.GetComponentsInChildren<Collider>(true)) collider.enabled=false;
         foreach (var rb in body.GetComponentsInChildren<Rigidbody>(true))
         {
@@ -142,6 +149,29 @@ internal sealed class PeripheralSpirit
             breathing.volume=dedicated ? .055f : .032f;
         }
         Reset();
+    }
+
+    void TickTremor(float dt)
+    {
+        if (!tremorPivot || dt<=0f) return;
+        tremorTime+=dt;
+        float t=tremorTime;
+        float p=tremorPhase;
+        // Irregular bursts rather than a constant mechanical oscillation.
+        float noise=Mathf.PerlinNoise(t*4.1f,p);
+        float burst=Mathf.SmoothStep(.18f,1f,Mathf.InverseLerp(.35f,.72f,noise));
+        float pitch=(Mathf.Sin(t*47f+p)*1.5f+Mathf.Sin(t*29f-p)*.8f)*burst;
+        float yaw=(Mathf.Sin(t*61f+p)*3.5f+Mathf.Sin(t*37f+p*.6f)*1.7f)*burst;
+        float roll=(Mathf.Sin(t*53f-p)*2.1f+Mathf.Sin(t*23f+p)*1.2f)*burst;
+        // Brief, asymmetric spasms interrupt the smaller tremors.
+        float jolt=Mathf.Pow(Mathf.Clamp01(Mathf.Sin(t*11.7f+p)),8f)*burst;
+        tremorPivot.localRotation=Quaternion.Euler(pitch+jolt*1.2f,yaw-jolt*2f,roll+jolt*1.1f);
+    }
+
+    void ResetTremor()
+    {
+        tremorTime=0f;
+        if (tremorPivot) tremorPivot.localRotation=Quaternion.identity;
     }
 
     static bool Inside(Vector3 p) => p.x>6.95f && p.x<10.55f && p.z>6.45f && p.z<10.25f;
@@ -189,6 +219,7 @@ internal sealed class PeripheralSpirit
                 Hide();
                 return;
             }
+            TickTremor(dt);
             if (seen)
             {
                 // One second from first readable view, independent of subsequent gaze.
@@ -237,6 +268,8 @@ internal sealed class PeripheralSpirit
                 root.SetActive(false);
                 continue;
             }
+            ResetTremor();
+            tremorPhase=Mathf.Repeat(Time.unscaledTime*.731f+start*3.17f,83f);
             showing=true;
             seen=false;
             unseenTime=seenTime=0;
@@ -251,6 +284,7 @@ internal sealed class PeripheralSpirit
         bool trigger=allowFlicker && seen && firstSighting;
         firstSighting=false;
         showing=seen=false;
+        ResetTremor();
         if (breathing) breathing.Stop();
         if (root) root.SetActive(false);
         if (trigger) flickerTime=0f;
