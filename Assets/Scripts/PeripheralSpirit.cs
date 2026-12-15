@@ -46,9 +46,18 @@ internal sealed class PeripheralSpirit
     Vector3 anchor;
     bool showing, seen, firstSighting;
     float flickerTime=-1f;
-    // Uneven voltage dips, with smooth recovery and no high-frequency strobe.
-    static readonly float[] FlickerTimes={0f,.35f,.78f,1.28f,1.80f,2.30f,2.87f,3.38f,3.90f,4.46f,5f};
-    static readonly float[] FlickerDims={0f,.48f,.06f,.60f,.12f,.42f,.02f,.54f,.10f,.32f,0f};
+    // Aggressive, irregular brownouts: abrupt cuts, brief near-black holds
+    // and uneven recoveries. Keep the cadence below three flashes per second.
+    static readonly float[] FlickerTimes={
+        0f,.09f,.25f,.41f,.65f,.75f,.91f,1.13f,
+        1.50f,1.59f,1.82f,2.04f,2.37f,2.47f,2.67f,2.86f,
+        3.16f,3.25f,3.49f,3.72f,4.02f,4.14f,4.41f,4.65f,5f
+    };
+    static readonly float[] FlickerDims={
+        0f,.96f,.96f,.04f,.04f,.83f,.83f,.02f,
+        .02f,.98f,.98f,.12f,.12f,.91f,.91f,.03f,
+        .03f,.97f,.97f,.10f,.10f,.94f,.94f,.25f,0f
+    };
 
     void TickFlicker(float dt)
     {
