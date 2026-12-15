@@ -138,7 +138,8 @@ internal sealed class PeripheralSpirit
             breathing.rolloffMode=AudioRolloffMode.Linear;
             breathing.minDistance=.9f;
             breathing.maxDistance=6f;
-            breathing.volume=dedicated ? .28f : .16f;
+            // Keep the breath barely audible, beneath the room ambience.
+            breathing.volume=dedicated ? .055f : .032f;
         }
         Reset();
     }
