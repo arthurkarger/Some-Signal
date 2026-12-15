@@ -82,7 +82,7 @@ Shader "Some Signal/Study"
                 o.t = half4(TransformObjectToWorldDir(v.tangent.xyz),v.tangent.w*GetOddNegativeScale());
                 return o;
             }
-            float _RelayRoomPower;
+            float _RelayRoomPower, _RelaySpiritDim;
             half4 Frag(Varyings i) : SV_Target
             {
                 half3 baseColor = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv.xy).rgb*_Tint.rgb;
@@ -114,8 +114,9 @@ Shader "Some Signal/Study"
                 half2 brdf = SAMPLE_TEXTURE2D(_SplitSum,sampler_SplitSum,float2(nv,rough)).rg;
                 half3 spec = sky * (f0*brdf.x+brdf.y) * lerp(1.h,ao,rough);
                 half3 diffuse = baseColor*(1-_Metal)*(1-f0)*incident*ao;
-                if (_Glass>.5) return half4((half3(.009,.017,.032) + spec)*_RelayRoomPower,1);
-                return half4((diffuse + spec + _Glow*baseColor)*_RelayRoomPower,1);
+                half power = _RelayRoomPower * (1 - _RelaySpiritDim * step(6.0, _RoomMin.x));
+                if (_Glass>.5) return half4((half3(.009,.017,.032) + spec)*power,1);
+                return half4((diffuse + spec + _Glow*baseColor)*power,1);
             }
             ENDHLSL
         }
