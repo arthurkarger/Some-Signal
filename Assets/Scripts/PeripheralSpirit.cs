@@ -41,7 +41,7 @@ internal sealed class PeripheralSpirit
     readonly Plane[] planes=new Plane[6];
     readonly Renderer[] meshes;
     readonly GameObject root;
-    readonly AudioSource breathing;
+    readonly AudioSource breathing, playerPanic;
     readonly Transform tremorPivot;
     float tremorTime, tremorPhase;
     float eligibleTime, cooldown, scan, unseenTime, seenTime;
@@ -151,6 +151,20 @@ internal sealed class PeripheralSpirit
             // Keep the breath barely audible, beneath the room ambience.
             breathing.volume=dedicated ? .055f : .032f;
         }
+        // This is the player's own breath, not a sound coming from the apparition.
+        var panicClip=Resources.Load<AudioClip>("Audio/PlayerPanicBreath");
+        if (panicClip)
+        {
+            var emitter=new GameObject("Player panic breathing");
+            emitter.transform.SetParent(camera.transform,false);
+            playerPanic=emitter.AddComponent<AudioSource>();
+            playerPanic.clip=panicClip;
+            playerPanic.playOnAwake=false;
+            playerPanic.loop=false;
+            playerPanic.spatialBlend=0f;
+            playerPanic.dopplerLevel=0f;
+            playerPanic.volume=.85f;
+        }
         Reset();
     }
 
@@ -212,6 +226,9 @@ internal sealed class PeripheralSpirit
         if (!root || !camera) return;
         float dt=Time.deltaTime;
         TickFlicker(dt);
+        if (playerPanic && playerPanic.isPlaying &&
+            (!Application.isFocused || AudioListener.pause || dt<=0f))
+            playerPanic.Stop();
         bool valid=game!=null && Application.isFocused && !AudioListener.pause && dt>0 &&
             Inside(walk.transform.position) && (!walk.receiver || !walk.receiver.Inspecting);
         if (showing)
@@ -294,6 +311,8 @@ internal sealed class PeripheralSpirit
         {
             flickerTime=0f;
             if (house.circuit) house.circuit.SetSpiritDim(FlickerDims[0]);
+            if (playerPanic && Application.isFocused && !AudioListener.pause && Time.deltaTime>0f)
+                playerPanic.Play();
         }
         eligibleTime=scan=unseenTime=seenTime=0;
         cooldown=wasSeen?Random.Range(24f,42f):Random.Range(4f,7f);
@@ -302,6 +321,7 @@ internal sealed class PeripheralSpirit
     public void Reset()
     {
         Hide(false);
+        if (playerPanic) playerPanic.Stop();
         StopFlicker();
         cooldown=Random.Range(4f,9f);
     }
@@ -310,6 +330,11 @@ internal sealed class PeripheralSpirit
     {
         StopFlicker();
         if (breathing) breathing.Stop();
+        if (playerPanic)
+        {
+            playerPanic.Stop();
+            Object.Destroy(playerPanic.gameObject);
+        }
         if (root) Object.Destroy(root);
     }
 }
