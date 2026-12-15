@@ -39,6 +39,17 @@ public sealed class RelayCircuit : MonoBehaviour
     // Their supply is separate from the six corridor sources.
     [Range(0,1)] public float roomPower = 1;
     float lastRoomPower;
+    float spiritDim;
+
+    // Transient supernatural dimming: never overwrite the ordinary lamp levels.
+    public void SetSpiritDim(float amount)
+    {
+        amount=Mathf.Clamp01(amount);
+        if (spiritDim==amount) return;
+        spiritDim=amount;
+        dirty=true;
+        Apply();
+    }
     public bool FullPower { get; private set; }
 
     const int Count = 6;
@@ -104,10 +115,12 @@ public sealed class RelayCircuit : MonoBehaviour
         if (Data==null || (!dirty && lastDirect==direct && lastIndirect==indirect && lastRoomPower==roomPower)) return;
         lastRoomPower=roomPower;
         Shader.SetGlobalFloat("_RelayRoomPower",Mathf.Clamp01(roomPower));
-        FullPower=true;
+        Shader.SetGlobalFloat("_RelaySpiritDim",spiritDim);
+        FullPower=spiritDim==0;
         for (int k=0;k<Count;k++)
         {
-            gains[k]=new Vector4(levels[k]*direct,levels[k]*indirect,0,0);
+            float power=levels[k]*(k==(int)Lamp.Night?1f:1f-spiritDim);
+            gains[k]=new Vector4(power*direct,power*indirect,0,0);
             FullPower &= levels[k]==1 && direct==1 && indirect==1;
         }
         Shader.SetGlobalVectorArray("_RelayGain",gains);
