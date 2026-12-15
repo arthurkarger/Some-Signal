@@ -27,6 +27,13 @@ static class RadioReview
         Check(ballerina>=0 && plan[ballerina].program && plan[ballerina].program.samples>0,
             "missing ballerina station or audio");
         Check(plan[ballerina].condition==RadioCampaign.BathroomCondition,"ballerina progression gate");
+        // Resources are loaded dynamically by ReceiverSound, so verify both imports explicitly.
+        foreach (string name in new[]{"BallerinaLaugh1","BallerinaLaugh2"})
+        {
+            var laugh=Resources.Load<AudioClip>("Audio/"+name);
+            Check(laugh && laugh.samples>0 && laugh.channels==1 && laugh.length>0,
+                "missing or invalid mono laughter: "+name);
+        }
         CampaignReview.Run(plan);
         foreach (var station in plan)
         {
