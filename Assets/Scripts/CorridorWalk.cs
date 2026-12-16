@@ -396,6 +396,16 @@ public sealed class CorridorWalk : MonoBehaviour
                 return true;
             }
         }
+        if(puzzle && puzzle.steam)
+        {
+            targetBox=puzzle.steam.Target(out ray);
+            if(targetBox)
+            {
+                float w=Mathf.Clamp(Screen.safeArea.height*(Application.isMobilePlatform?.046f:.034f),24,64);
+                rect=new Rect((Screen.width-w)*.5f,(Screen.height-w)*.5f,w,w);
+                return true;
+            }
+        }
         var next=puzzle?puzzle.Available:null;
         if (next && Project(lens,next,next==puzzle.bath.knob,next==puzzle.key,
             Screen.safeArea,Screen.height,Application.isMobilePlatform,out rect,out ray))

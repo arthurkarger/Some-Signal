@@ -13,6 +13,29 @@ static class PuzzleReview
         if (!ok) throw new InvalidOperationException("Puzzle check: "+detail);
     }
 
+    static void CheckSteam(HousePuzzle house)
+    {
+        var steam=house.steam;
+        Check(steam && steam.view && steam.valve && steam.avatar && steam.glass && steam.ceramic &&
+            steam.spray && steam.tap && steam.tiles.Length==4,"bathroom setup");
+        Check(steam.ceramic.sharedMaterial.GetTexture("_Faults") &&
+            steam.glass.sharedMaterial.GetTexture("_Writing") && steam.glass.sharedMaterial.GetTexture("_Mist") &&
+            steam.spray.GetTexture("_Noise"),"steam textures");
+        Check(!steam.avatar.gameObject.activeSelf && steam.glass.gameObject.layer==25 &&
+            (steam.view.cullingMask & (1<<24))==0,"mirror isolation");
+        foreach(string id in new[]{"Spray","Basin","Drops","Pipes","Drain","Glass","Tile","Valve","Knock"})
+            Check(Resources.Load<AudioClip>("Audio/Steam/"+id),"steam audio "+id);
+        Physics.SyncTransforms();
+        void Reach(BoxCollider target,Vector3 eye)
+        {
+            Check(target && target.isTrigger && Physics.Raycast(eye,target.bounds.center-eye,out var hit,
+                HousePuzzle.Reach,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide) &&
+                hit.collider==target,"bathroom line of sight from "+eye);
+        }
+        Reach(steam.tap,new Vector3(2.10f,1.64f,4.71f));
+        foreach(var tile in steam.tiles) Reach(tile,new Vector3(1.79f,1.64f,4.98f));
+    }
+
     [MenuItem("Some Signal/Check picture sequence",true)]
     static bool Available()=>!EditorApplication.isPlayingOrWillChangePlaymode;
 
@@ -38,6 +61,7 @@ static class PuzzleReview
                 Check(mat.GetTexture("_Surface") && mat.GetFloat("_Strength")>0,"Ouvinte surface "+name);
         }
         Debug.Log("Ouvinte check OK: original prefab, five meshes, textures and HDR probe");
+        CheckSteam(house);
         var catalog=house.sound.band.stations;
         int station=Array.FindIndex(catalog,x=>x.id==RadioCampaign.PictureStation);
         Check(station>=0 && house.pictures.Length==RadioCampaign.Pictures.Count,"incomplete scene");

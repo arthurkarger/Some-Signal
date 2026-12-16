@@ -20,7 +20,9 @@ public sealed class RadioCampaignStore
     RadioCampaign Read(string file,FmBand.Station[] stations)
     {
         var snapshot=JsonUtility.FromJson<RadioCampaign.Snapshot>(File.ReadAllText(file));
-        return RadioCampaign.Restore(stations,snapshot);
+        var game=RadioCampaign.Restore(stations,snapshot);
+        game.LoadWhisper();
+        return game;
     }
 
     public RadioCampaign Open(FmBand.Station[] stations)
@@ -42,6 +44,7 @@ public sealed class RadioCampaignStore
     public RadioCampaign NewCampaign(FmBand.Station[] stations)
     {
         var next=RadioCampaign.Create(stations,Guid.NewGuid());
+        next.LoadWhisper();
         Save(next);
         return next;
     }

@@ -124,9 +124,10 @@ public static partial class CorridorBuilder
         EquipRadio(player,meshes);
         var bath=BuildDoor(player,"Side",.96f,4.7f);
         bath.locked=true;
-        BuildRoom("Bath",bath,new Vector3(2.55f,1.47f,4.67f),
+        var bathroomMeshes=BuildRoom("Bath",bath,new Vector3(2.55f,1.47f,4.67f),
             new Vector3(2.61f,1.29f,4.7f),new Vector3(3,2.58f,2.6f));
         Pictures(player,bath);
+        BuildSteam(player,bathroomMeshes);
         door.room=Source("Transformer",null,new Vector3(8.87f,1.13f,9.82f));
         door.room.loop=true;
         door.room.clip=Sound("StudyRoom");
@@ -211,6 +212,7 @@ public static partial class CorridorBuilder
             mat.SetFloat("_Metal",f.metal);
             mat.SetFloat("_Rough",f.rough);
             mat.SetFloat("_Glow",f.emission);
+            mat.SetFloat("_Bath",id=="Bath"?1:0);
             mat.SetFloat("_Glass",f.name=="Night"?1:0);
             mat.SetFloat("_Cull",(float)(f.name=="Linen"?CullMode.Off:CullMode.Back));
             finishes.Add(f.name,mat);

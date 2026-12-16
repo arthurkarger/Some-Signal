@@ -17,6 +17,7 @@ public sealed class HousePuzzle : MonoBehaviour
     float lastOffice,lastBath;
     bool dropping;
     ParanormalAudio paranormal;
+    public BathroomPuzzleController steam;
     public GameObject spiritModel;
     PeripheralSpirit spirit;
 
@@ -90,6 +91,7 @@ public sealed class HousePuzzle : MonoBehaviour
     public bool Use(BoxCollider target,Ray ray)
     {
         if (!target || game==null) return false;
+        if (steam && target!=office.knob && target!=bath.knob && game.Progress==Step.Unlocked) return steam.Use(target);
         if (target==office.knob || target==bath.knob)
         {
             var door=target==office.knob?office:bath;

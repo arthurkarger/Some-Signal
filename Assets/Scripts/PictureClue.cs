@@ -71,7 +71,7 @@ public sealed partial class RadioCampaign
     {
         if (Progress!=Step.Listening) return false;
         int i=Receiving;
-        if (i<0 || catalog[i].id!=PictureStation || !(seconds>0) || float.IsInfinity(seconds) ||
+        if (i<0 || Station(i).id!=PictureStation || !(seconds>0) || float.IsInfinity(seconds) ||
             Strength<.85f)
         {
             consecutive=0;

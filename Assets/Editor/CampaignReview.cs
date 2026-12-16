@@ -22,10 +22,12 @@ static class CampaignReview
             var seed=new Guid(trial,0,0,0,0,0,0,0,0,0,1);
             var a=RadioCampaign.Create(catalog,seed);
             var b=RadioCampaign.Create(reversed,seed);
+            Require(a.WhisperMHz==b.WhisperMHz && a.WhisperMHz>=87.9f && a.WhisperMHz<=107.6f,"whisper plan");
             for (int i=0;i<a.Count;i++)
             {
                 float mhz=a.Center(i);
                 var station=a.Station(i);
+                Require(Math.Abs(mhz-a.WhisperMHz)-station.halfWidth>=.4999f,"whisper overlap");
                 Require(mhz==b.Center(a.Count-1-i),"seed depends on input order");
                 Require(mhz-station.halfWidth>=FmBand.Low-.0001f &&
                         mhz+station.halfWidth<=FmBand.High+.0001f,"band edge");

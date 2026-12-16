@@ -16,6 +16,10 @@ Shader "Some Signal/Study"
         _Strength("Normal",Float)=1
         _Glow("Emission",Float)=0
         _ProbeDiffuse("Dynamic receiver",Float)=0
+        _Bath("Bathroom",Float)=0
+        _Tiles("Pressed ceramic",Float)=0
+        _Tallies("Engraved strokes",Float)=1
+        _Faults("Crack atlas",2D)="black"{}
         _Glass("Window",Float)=0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull",Float)=2
     }
@@ -39,7 +43,7 @@ Shader "Some Signal/Study"
             CBUFFER_START(UnityPerMaterial)
                 float4 _RoomMin, _RoomMax, _Capture;
                 half4 _Tint;
-                half _Rough, _Metal, _Strength, _Glow, _Glass, _Cull, _ProbeDiffuse;
+                half _Rough, _Metal, _Strength, _Glow, _Glass, _Cull, _ProbeDiffuse, _Bath, _Tiles, _Tallies;
             CBUFFER_END
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_Surface); SAMPLER(sampler_Surface);
@@ -47,6 +51,7 @@ Shader "Some Signal/Study"
             TEXTURE2D(_SplitSum); SAMPLER(sampler_SplitSum);
             TEXTURECUBE(_Probe); SAMPLER(sampler_Probe);
 
+            #include "SteamBath.hlsl"
             // Intersect the reflection ray with the actual plaster planes.
             float3 Parallax(float3 p, float3 ray)
             {
@@ -76,6 +81,7 @@ Shader "Some Signal/Study"
                 UNITY_SETUP_INSTANCE_ID(v);
                 Varyings o;
                 o.world = TransformObjectToWorld(v.pos.xyz);
+                if (_Tiles>.5) o.world.z+=BathOffset(o.world);
                 o.pos = TransformWorldToHClip(o.world);
                 o.uv = float4(v.uv,v.baked);
                 o.n = TransformObjectToWorldNormal(v.normal);
@@ -91,6 +97,7 @@ Shader "Some Signal/Study"
                 half3 n = normalize(i.n*sqrt(saturate(1-dot(xy,xy))) + i.t.xyz*xy.x + cross(i.n,i.t.xyz)*i.t.w*xy.y);
                 half3 eye = GetWorldSpaceNormalizeViewDir(i.world);
                 half rough = clamp(surface.a*_Rough,.16h,.96h);
+                UNITY_BRANCH if (_Bath>.5) BathFinish(i.world,baseColor,n,rough);
                 half ao = _ProbeDiffuse > .5 ? 1.h : lerp(1.h,surface.b,.78h);
                 // Attenuate sparkling from subpixel changes in the tangent frame.
                 half3 dx = ddx(n), dy = ddy(n);
@@ -115,6 +122,12 @@ Shader "Some Signal/Study"
                 half3 spec = sky * (f0*brdf.x+brdf.y) * lerp(1.h,ao,rough);
                 half3 diffuse = baseColor*(1-_Metal)*(1-f0)*incident*ao;
                 half power = _RelayRoomPower * (1 - _RelaySpiritDim * step(6.0, _RoomMin.x));
+                // Preserve the window contribution near the east sash during the local voltage dip.
+                UNITY_BRANCH if (_Bath>.5 && _BathLoss>0)
+                {
+                    half fromWindow=smoothstep(2.5,4.05,i.world.x)*saturate(.42-.35*n.x);
+                    power*=1-_BathLoss*(1-max(fromWindow,_Glass));
+                }
                 if (_Glass>.5) return half4((half3(.009,.017,.032) + spec)*power,1);
                 return half4((diffuse + spec + _Glow*baseColor)*power,1);
             }

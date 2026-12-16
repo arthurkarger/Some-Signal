@@ -62,6 +62,7 @@ public sealed class ReceiverSound : MonoBehaviour
         }
     }
 
+    BathroomWhisperTransmission whisper;
     Voice[] programs;
     Voice staticVoice, beat;
     float lastDb=float.NaN;
@@ -181,6 +182,7 @@ public sealed class ReceiverSound : MonoBehaviour
             Debug.LogError("Cannot open FM campaign. Using a temporary band. "+e.Message,this);
             store=null;
             Campaign=RadioCampaign.Create(band.stations,System.Guid.NewGuid());
+            Campaign.LoadWhisper();
         }
         programs=new Voice[band.stations.Length];
         var cue=Resources.Load<AudioClip>("Audio/CanvasProgress");
@@ -206,6 +208,8 @@ public sealed class ReceiverSound : MonoBehaviour
         staticVoice=new Voice(this,hiss);
         beat=new Voice(this,flutter);
         PrepareBallerinaLaugh();
+        whisper=new BathroomWhisperTransmission(this);
+        whisper.Bind(Campaign);
     }
 
     // Only the explicit start of a new campaign may replace a saved seed.
@@ -216,6 +220,7 @@ public sealed class ReceiverSound : MonoBehaviour
         var next=store.NewCampaign(band.stations);
         Campaign.Sample(radio.Frequency,false,0);
         Campaign=next;
+        whisper.Bind(next);
         ResetBallerinaLaugh();
         CampaignChanged?.Invoke(next);
         pendingSeconds=0;
@@ -239,6 +244,7 @@ public sealed class ReceiverSound : MonoBehaviour
 
     void Interrupt()
     {
+        whisper?.Stop();
         if (ballerinaLaugh) ballerinaLaugh.Stop();
         Campaign?.Sample(0,false,0);
         Checkpoint();
@@ -246,6 +252,7 @@ public sealed class ReceiverSound : MonoBehaviour
 
     void OnDisable()
     {
+        whisper?.Stop();
         if (ballerinaLaugh) ballerinaLaugh.Stop();
         if (Campaign!=null) Campaign.Sample(0,false,0);
         Checkpoint();
@@ -296,6 +303,10 @@ public sealed class ReceiverSound : MonoBehaviour
         float amplitude=active ? pass : 0;
         float best=Campaign.Strength;
         TickBallerinaLaugh(dt,amplitude,pass);
+        whisper.Mix(dt,amplitude,Campaign.InWhisper ? best : 0,fade);
+        // An unattended receiver left at the right frequency cannot solve the clue remotely.
+        if(dt>0 && radio.Volume>.05f && (radio.Inspecting || (door && door.Interior>.5f)) &&
+            Campaign.DiscoverWhisper()) Checkpoint();
         // A small, smooth dip in the melody makes the whisper audible without stopping the broadcast.
         float duckTarget=ballerinaLaugh && ballerinaLaugh.isPlaying ? .72f : 1f;
         ballerinaMusicGain=Mathf.Lerp(ballerinaMusicGain,duckTarget,1f-Mathf.Exp(-Time.unscaledDeltaTime*8f));
