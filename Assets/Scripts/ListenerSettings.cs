@@ -22,3 +22,10 @@ public sealed partial class ListenerTuning
     [Range(.02f,.4f)] public float gazeRadius=.14f;
     [Range(.02f,.5f)] public float detectionFloor=.09f;
 }
+
+public sealed partial class ListenerTuning
+{
+    [Min(1)] public float learningSeconds=14,habitDecay=120,staticTolerance=22,stagnation=75;
+    [Min(.2f)] public float studyObject=1.1f,repeatWindow=12;
+    [Min(10)] public float turnThreshold=68;
+}
