@@ -14,6 +14,9 @@ public sealed partial class ListenerActivationGate : MonoBehaviour
         if(!house || !house.steam || !house.sound || !settings || settings.tuning==null)
         { Debug.LogError("Incomplete Listener bindings",this); enabled=false; return; }
         tuning=settings.tuning;
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+        gameObject.AddComponent<ListenerDebugPanel>().gate=this;
+#endif
         house.steam.OnBathroomPuzzleCompleted+=Completed;
         house.sound.CampaignChanged+=Bind;
         bound=true;
@@ -36,12 +39,30 @@ public sealed partial class ListenerActivationGate : MonoBehaviour
     {
         if(game==null || !game.OwnsListener(house.sound.Campaign)) { Bind(null); return; }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        if(house.steam.Sandbox) { Interrupt();return; }
+        if(house.steam.Sandbox)
+        {
+            if(house.Ear!=null)house.Ear=null;
+            if(world!=null && world.Playing)world.End();
+            anomalyTime=0;
+            return;
+        }
+        if(senses!=null && house.Ear==null){house.Ear=senses;CancelAction();}
 #endif
         float dt=Time.deltaTime;
         if(!Application.isFocused || AudioListener.pause || dt<=0){Interrupt();return;}
         if(anomalyTime>0){anomalyTime-=dt;world.Tick(dt);}
-        if(Phase==ListenerPhase.Observing) {Observe(dt);return;}
+        if(Phase==ListenerPhase.Observing)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            long start=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+            Observe(dt);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            lastMs=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            peakMs=System.Math.Max(lastMs,peakMs);
+#endif
+            return;
+        }
         game.ChangedListener();
         if(!game.Listener.Advance(dt,tuning)) return;
         house.sound.Checkpoint();
