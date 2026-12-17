@@ -246,6 +246,36 @@ internal sealed class PeripheralSpirit
         }
     }
 
+    // Same pooled, non-colliding Ouvinte and reflection exclusions as the original encounters.
+    internal bool Present(Vector3 foot,Vector3 toward)
+    {
+        if(!root || root.activeSelf || !ListenerSpace.Clear(foot))return false;
+        toward.y=0;
+        if(toward.sqrMagnitude<1)return false;
+        root.transform.SetPositionAndRotation(foot,Quaternion.LookRotation(toward,Vector3.up));
+        ResetTremor();
+        root.SetActive(true);
+        if(EntersView()) {root.SetActive(false);return false;}
+        return true;
+    }
+
+    internal bool Pose(float seconds,float strain)
+    {
+        if(!root || !root.activeSelf)return false;
+        Vector3 gaze=camera.transform.position-root.transform.position;
+        if(gaze.sqrMagnitude<1.5f)return false;
+        float yaw=Mathf.Clamp(Vector3.SignedAngle(root.transform.forward,gaze,Vector3.up),-14,14);
+        var rest=Quaternion.Euler(-.85f+Mathf.Sin(seconds*1.57f)*.42f,yaw,
+            Mathf.Sin(seconds*.91f)*(.6f+strain*1.1f));
+        tremorPivot.localRotation=Quaternion.Slerp(tremorPivot.localRotation,rest,1-Mathf.Exp(-4*Time.deltaTime));
+        return true;
+    }
+    internal void Retire()
+    {
+        if(root)root.SetActive(false);
+        ResetTremor();
+    }
+
     void Hide()
     {
         bool wasSeen=seen;

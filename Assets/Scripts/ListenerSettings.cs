@@ -81,3 +81,11 @@ public sealed partial class ListenerTuning
         new ListenerActionRule(ListenerAct.Glass,.73f,.25f,95,3.8f,3,2),
         new ListenerActionRule(ListenerAct.Lure,.64f,.16f,65,1.05f,7)};
 }
+
+public sealed partial class ListenerTuning
+{
+    [Min(1.6f)] public float exclusion=2.15f;
+    [Min(.18f)] public float withdrawAfter=.67f;
+    [Min(1)] public float relocateEvery=7;
+    [Range(.05f,1)] public float minAperture=.36f;
+}

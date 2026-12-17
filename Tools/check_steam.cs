@@ -240,6 +240,7 @@ static class SteamChecks
             id=r.id,condition=r.condition,halfWidth=r.halfWidth,tolerance=r.tolerance,kind=r.kind,gain=r.gain});
         string dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
         Check(ListenerEvidence.Heard(1,5,4,false,0,800)==0 && ListenerEvidence.Heard(1,2,8,true,0,5000)<.2f,"occlusion");
+        Check(ListenerEvidence.View(true,.05f,.12f,.14f)==ListenerSight.Glance && ListenerEvidence.View(true,.05f,.7f,.14f)==ListenerSight.Direct,"brief versus sustained gaze");
         Check(ListenerEvidence.View(false,0,1,.12f)==ListenerSight.Hidden && ListenerEvidence.View(true,.4f,1,.12f)==ListenerSight.Peripheral,"visibility");
         ListenerChecks.Run(Check);
         try { Climate();Campaigns(dir);Console.WriteLine("PASS: "+tests+" checks"); }
