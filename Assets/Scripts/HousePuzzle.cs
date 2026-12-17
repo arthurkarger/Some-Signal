@@ -20,11 +20,12 @@ public sealed class HousePuzzle : MonoBehaviour
     public BathroomPuzzleController steam;
     public GameObject spiritModel;
     PeripheralSpirit spirit;
+    internal PeripheralSpirit Spirit => spirit;
 
     void LateUpdate()
     {
         if (paranormal!=null) paranormal.Tick(game);
-        spirit?.Tick(game);
+        if(game==null || !game.Complete) spirit?.Tick(game);
         if (!dropping && lastOffice==office.Aperture && lastBath==bath.Aperture) return;
         lastOffice=office.Aperture;
         lastBath=bath.Aperture;

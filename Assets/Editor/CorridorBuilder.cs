@@ -47,7 +47,7 @@ public static partial class CorridorBuilder
     static void FirstImport()
     {
         if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if ((!File.Exists(ScenePath) || !File.Exists(MainMenuBuilder.ScenePath) || !File.Exists(Root + "/RelaySpecular.asset") || !File.Exists(Root + "/CampaignBand.asset") || !File.Exists(Root + "/Bath_Ivory.mat") || !File.Exists(Root + "/SilverSteam.mat")) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
+        if ((!File.Exists(ScenePath) || !File.Exists(MainMenuBuilder.ScenePath) || !File.Exists(Root + "/RelaySpecular.asset") || !File.Exists(Root + "/CampaignBand.asset") || !File.Exists(Root + "/Bath_Ivory.mat") || !File.Exists(Root + "/SilverSteam.mat") || !File.Exists(Root + "/Listener.asset")) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
             Generate();
     }
 

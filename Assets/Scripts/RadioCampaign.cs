@@ -27,6 +27,7 @@ public sealed partial class RadioCampaign
         public Assignment[] stations;
         public Clue clue;
         public SteamSave steam;
+        public string listener;
     }
 
     // Fixed integer operations keep releases, Mono and IL2CPP in agreement.
@@ -153,6 +154,7 @@ public sealed partial class RadioCampaign
         }
         var result=new RadioCampaign(stations,ordered,saved.seed,saved.clue){Dirty=legacy || added || !saved.clue.confirmedSpiritSightings};
         result.RestoreSteam(saved.steam,seed);
+        result.RestoreListener(saved.listener);
         return result;
     }
 
@@ -185,7 +187,8 @@ public sealed partial class RadioCampaign
         return new Snapshot{version=Version,seed=saved.seed,stations=rows,clue=saved.clue,steam=saved.steam};
     }
 
-    internal Snapshot Data => new Snapshot{version=Version,seed=Seed,stations=channels,clue=clue,steam=steam};
+    internal Snapshot Data => new Snapshot{version=Version,seed=Seed,stations=channels,clue=clue,steam=steam,
+        listener=Listener==null?null:UnityEngine.JsonUtility.ToJson(Listener)};
     internal void Saved() => Dirty=false;
     Assignment Row(int i) => i==channels.Length?steam.channel:channels[i];
     public float Center(int i) => Row(i).hundredKHz/10f;

@@ -65,6 +65,7 @@ static class SteamChecks
         tiles=new[]{code/1000,code/100%10,code/10%10,code%10}};
     static void OpenDoor(Game g)
     {
+        Check(g.Listener==null,"dormant on creation");
         int i=Array.FindIndex(band,s=>s.id==Game.PictureStation);
         Check(!g.RevealWhisper() && g.Sample(g.Center(i),true,3) && g.Detach(g.Picture) && g.Collect() &&
             !g.RevealWhisper() && g.RecordDoors(true,true),"first puzzle");
@@ -202,13 +203,29 @@ static class SteamChecks
                 Check(!g.Complete && g.Heard && g.Errors==j+1 && g.Seed==seed && !g.BathOpen &&
                     g.Progress==Game.Step.Unlocked && g.Combination==v.Code,"failure reload");
             }
+            Check(g.Listener==null,"no profile before completion");
+            var mock=Game.Restore(band,g.Data);
+            mock.IsolateRehearsal();mock.LoadWhisper();
+            foreach(int digit in v.tiles) mock.Press(digit);
+            Check(mock.Complete && !mock.OwnsListener(g) && mock.Listener==null && g.Listener==null,"sandbox");
             Check(g.Press(v.tiles[0])==Result.Progress,"abandoned");
             store.Save(g);
             Resources.items=new[]{Make(v.identifier,v.Code==1234?4321:1234)};
             g=store.Open(band);
             Check(!g.HasWhisper && g.Combination==v.Code && g.Press(1)==Result.Ignored,"mismatched recording");
             Resources.items=catalog.ToArray();g=store.Open(band);
-            for(int i=0;i<4;i++) Check(g.Press(v.tiles[i])==(i==3?Result.Solved:Result.Progress),"solve");
+            for(int i=0;i<4;i++)
+            {
+                Check(g.Press(v.tiles[i])==(i==3?Result.Solved:Result.Progress),"solve");
+                Check(g.OwnsListener(g)==(i==3),"only fourth tile");
+            }
+            var tuning=new ListenerTuning();
+            Check(g.Listener.phase==ListenerPhase.Quiet && !g.Listener.Advance(9,tuning),"silence");
+            store.Save(g);g=store.Open(band);
+            Check(g.Listener.Advance(4,tuning) && g.Listener.phase==ListenerPhase.Anomaly,"once");
+            Check(g.Listener.Advance(7,tuning) && !g.Listener.Advance(100,tuning),"idempotent");
+            var ancient=g.Data;ancient.listener=null;
+            Check(Game.Restore(band,ancient).Listener.phase==ListenerPhase.Observing,"legacy completion");
             store.Save(g);g=store.Open(band);
             Check(g.Complete && g.Press(1)==Result.Ignored && g.Errors==4 && g.Seed==seed,"single completion");
             Check(store.NewCampaign(band).Seed!=seed && !store.Open(band).Complete,"new campaign");

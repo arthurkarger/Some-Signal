@@ -12,6 +12,9 @@ public static partial class CorridorBuilder
         var puzzle=player.puzzle;
         var steam=puzzle.steam=new GameObject("The Whisper in the Steam").AddComponent<BathroomPuzzleController>();
         steam.house=puzzle;
+        var gate=puzzle.gameObject.AddComponent<ListenerActivationGate>();
+        gate.house=puzzle;
+        gate.settings=GetOrCreate("Listener.asset",()=>ScriptableObject.CreateInstance<ListenerSettings>());
         steam.view=player.view.GetComponent<Camera>();
         steam.view.cullingMask &= ~(1<<24);
         var probe=Load<Cubemap>(Art+"Lighting/Bath.exr");

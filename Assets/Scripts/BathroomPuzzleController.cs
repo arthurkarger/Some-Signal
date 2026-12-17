@@ -231,6 +231,7 @@ public sealed class BathroomPuzzleController : MonoBehaviour
         if(!Sandbox)
         {
             var copy=Campaign.Restore(house.sound.band.stations,JsonUtility.FromJson<Campaign.Snapshot>(JsonUtility.ToJson(game.Data)));
+            copy.IsolateRehearsal();
             copy.BindWhisper(copy.Combination==0?"__preview":copy.Variant,copy.Combination==0?3142:copy.Combination);
             Restore(copy);
         }

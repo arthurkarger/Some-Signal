@@ -5,6 +5,6 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mcs -langversion:latest -r:System.Runtime.Serialization -out:"$tmp/steam.exe" Tools/check_steam.cs \
     Assets/Scripts/FmBand.cs Assets/Scripts/PictureClue.cs Assets/Scripts/RadioCampaign*.cs \
-    Assets/Scripts/BathroomCampaign.cs Assets/Scripts/BathroomTransmissionVariant.cs \
+    Assets/Scripts/ListenerState.cs Assets/Scripts/ListenerSettings.cs Assets/Scripts/BathroomCampaign.cs Assets/Scripts/BathroomTransmissionVariant.cs \
     Assets/Scripts/BathroomHumidityController.cs Assets/Scripts/BathroomFailureController.cs
 mono "$tmp/steam.exe"
