@@ -449,10 +449,25 @@ public sealed class CorridorWalk : MonoBehaviour
         if (screen.z<=camera.nearClipPlane || !safe.Contains(screenRect.min) || !safe.Contains(screenRect.max)) return false;
         ray=new Ray(eye,delta);
         var triggers=isKey || trigger?QueryTriggerInteraction.Collide:QueryTriggerInteraction.Ignore;
-        if (!Physics.Raycast(ray,out var hit,reach,Physics.DefaultRaycastLayers,triggers) || hit.collider!=targetBox)
+        if (!InteractionRaycast(ray,reach,triggers,out var hit) || hit.collider!=targetBox)
             return false;
         rect=new Rect(screen.x-size*.5f,height-screen.y-size*.5f,size,size);
         return true;
+    }
+
+    // Ignore only the player's own controller; keep all environmental blockers.
+    internal static bool InteractionRaycast(Ray ray,float reach,QueryTriggerInteraction triggers,out RaycastHit hit)
+    {
+        hit=default;
+        float nearest=float.PositiveInfinity;
+        foreach(var candidate in Physics.RaycastAll(ray,reach,Physics.DefaultRaycastLayers,triggers))
+        {
+            if(candidate.collider is CharacterController && candidate.collider.GetComponent<CorridorWalk>()) continue;
+            if(candidate.distance>=nearest) continue;
+            nearest=candidate.distance;
+            hit=candidate;
+        }
+        return hit.collider!=null;
     }
 
     static bool TouchHit(Rect prompt,Vector2 screenPoint) =>
