@@ -88,6 +88,7 @@ public sealed class BathroomPuzzleController : MonoBehaviour
         if(wall) Destroy(wall);
     }
 
+    internal bool ListenerAbsence {get;set;}
     internal bool Flowing => climate.Running;
     bool Inside => ParanormalAudio.InsideBathroom(view.transform.position);
     internal BoxCollider Target(out Ray ray)
@@ -185,7 +186,7 @@ public sealed class BathroomPuzzleController : MonoBehaviour
         try
         {
             water.Tick(flow,climate.Steam,nearby);
-            reflection.Tick(nearby,climate.Fog,written,penalty.Hidden,Shader.GetGlobalFloat("_RelayRoomPower")*(1-penalty.Dimming),
+            reflection.Tick(nearby,climate.Fog,written,penalty.Hidden || ListenerAbsence,Shader.GetGlobalFloat("_RelayRoomPower")*(1-penalty.Dimming),
                 aperture,flow>0 || wait>0);
         }
         finally { UnityEngine.Profiling.Profiler.EndSample(); }

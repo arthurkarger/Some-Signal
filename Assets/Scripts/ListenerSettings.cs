@@ -96,3 +96,9 @@ public sealed partial class ListenerTuning
     [Min(.25f)] public float tuneDwell=1.1f;
     [Range(.01f,.25f)] public float interference=.11f;
 }
+
+public sealed partial class ListenerTuning
+{
+    [Range(.01f,.22f)] public float soundLevel=.125f;
+    [Range(.02f,.32f)] public float dim=.16f;
+}

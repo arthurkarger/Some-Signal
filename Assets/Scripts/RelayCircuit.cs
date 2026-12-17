@@ -40,6 +40,7 @@ public sealed class RelayCircuit : MonoBehaviour
     [Range(0,1)] public float roomPower = 1;
     float lastRoomPower;
     float spiritDim;
+    internal float SpiritDim => spiritDim;
 
     // Transient supernatural dimming: never overwrite the ordinary lamp levels.
     public void SetSpiritDim(float amount)
