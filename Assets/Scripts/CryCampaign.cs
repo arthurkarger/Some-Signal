@@ -8,7 +8,7 @@ public sealed class CryTiming
 {
     [Min(0)] public float wallDelay=2, scratchDelay=3.2f, speechDelay=2.65f, fade=.95f;
     [Min(.1f)] public float missingWall=3.1f, missingDoor=2.6f, replyDelay=.64f;
-    [Min(1)] public float tuneSeconds=20, poolSeconds=66, restoreSeconds=3.8f;
+    [Min(1)] public float tuneSeconds=10, poolSeconds=66, restoreSeconds=3.8f;
     [Min(.1f)] public float writingSeconds=3.25f, eraseSeconds=1.4f;
     public float Scratch => wallDelay+scratchDelay;
     public float Speech => Scratch+speechDelay;

@@ -20,7 +20,7 @@ MonoBehaviour:
     missingWall: 3.1
     missingDoor: 2.6
     replyDelay: 0.64
-    tuneSeconds: 20.0
+    tuneSeconds: 10.0
     poolSeconds: 66.0
     restoreSeconds: 3.8
     writingSeconds: 3.25

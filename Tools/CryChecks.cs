@@ -67,17 +67,17 @@ static class CryChecks
         g.Sample(f,true,.01f);
         ok(g.CryTuned(true) && !g.CryTuned(false) && g.Receiving==music && g.Station(g.Receiving).id==Game.BallerinaStation &&
             Math.Abs(g.Center(g.Receiving)-f)<.0001f,"exact station and display");
-        q.Tick(19.9,g.CryTuned(true),false,0,0,0);
+        q.Tick(9.9,g.CryTuned(true),false,0,0,0);
         ok(q.Stage==CryStage.Exposure && q.Wail>.95f && !q.data.Physical,"no early trail");
         g.Sample(g.WhisperMHz,true,.1f);
         q.Tick(.1,g.CryTuned(true),false,0,0,0);
         g.Sample(f,true,.2f);
         q.Tick(.2,g.CryTuned(true),false,0,0,0);
-        ok(q.Exposure==.2f && !q.data.Physical,"retuning restarts the full twenty seconds");
+        ok(q.Exposure==.2f && !q.data.Physical,"retuning restarts the full ten seconds");
         store.Save(g);g=store.Open(band);
         q=new CrySequence(g.Cry,cfg);
         ok(q.Stage==CryStage.AwaitingTuning && q.Exposure==0,"load is not listening");
-        g.Sample(f,true,20);q.Tick(20,g.CryTuned(true),false,0,0,0);
+        g.Sample(f,true,10);q.Tick(10,g.CryTuned(true),false,0,0,0);
         g.Sample(0,false,0);q.Tick(12,false,false,0,0,0);
         ok(q.Stage==CryStage.Corridor && q.Wail==1 && q.data.pool>0 && q.VoltageLoss==1,"receiver off after lock");
         store.Save(g);g=store.Open(band);
@@ -112,20 +112,20 @@ static class CryChecks
         {
             var s=new CrySequence(new CrySave{stage=CryStage.AwaitingTuning},t);
             double dt=1d/fps;
-            for(int i=0;i<fps*13;i++)s.Tick(dt,true,false,0,0,0);
+            for(int i=0;i<fps*13/2;i++)s.Tick(dt,true,false,0,0,0);
             float before=s.VoltageLoss;
             s.Tick(dt,false,false,0,0,0);
             ok(s.Exposure==0 && s.VoltageLoss>0 && s.VoltageLoss<before,"immediate reset and smooth recovery");
             s.Tick(6,false,false,0,0,0);
             ok(s.VoltageLoss==0 && s.Wail==0,"power recovers");
-            for(int i=1;i<=fps*20;i++)
+            for(int i=1;i<=fps*10;i++)
             {
                 s.Tick(dt,true,false,0,0,0);
-                if(i==fps*4)ok(s.StaticSurge==0 && s.RadioCry==0 && s.VoltageLoss==0,"initial noise");
-                if(i==fps*8)ok(s.StaticSurge>0 && s.VoltageLoss==0,"low carrier");
-                if(i==fps*13)ok(s.RadioCry>0 && s.Wail==0 && s.VoltageLoss>0,"distant speaker");
-                if(i==fps*17)ok(s.RadioCry>0 && s.Wail>0,"source handover");
-                ok(s.data.Physical==(i==fps*20),"20 consecutive seconds");
+                if(i==fps*2)ok(s.StaticSurge==0 && s.RadioCry==0 && s.VoltageLoss==0,"initial noise");
+                if(i==fps*4)ok(s.StaticSurge>0 && s.VoltageLoss==0,"low carrier");
+                if(i==fps*13/2)ok(s.RadioCry>0 && s.Wail==0 && s.VoltageLoss>0,"distant speaker");
+                if(i==fps*17/2)ok(s.RadioCry>0 && s.Wail>0,"source handover");
+                ok(s.data.Physical==(i==fps*10),"10 consecutive seconds");
             }
         }
         var q=new CrySequence(new CrySave{stage=CryStage.Wall},t);
@@ -133,7 +133,7 @@ static class CryChecks
         ok(q.Stage==CryStage.Wall,"real clip overrides estimate");
         q.Tick(6,false,false,0,7,0);
         ok(q.Stage==CryStage.AwaitingTuning,"long recording finishes");
-        q.Tick(20,true,false,0,7,0);
+        q.Tick(10,true,false,0,7,0);
         var rehearsal=new CrySequence(new CrySave{stage=CryStage.DoorFound},t);
         rehearsal.Touch();
         rehearsal.Tick(t.ReplyDuration(0)+.2,false,true,0,6,7);
