@@ -199,7 +199,7 @@ public sealed partial class ListenerActivationGate
         brain.Finish(evidence,response!=0?response:witnessTime>=.85f?ListenerResponse.Ignore:ListenerResponse.None);
         game.ChangedListener();house.sound.Checkpoint();
     }
-    bool Critical=>(narrative!=null && narrative.Locked) || house.steam.penalty.Active ||
+    bool Critical=>(game?.Cry!=null && game.Cry.Reserved) || (narrative!=null && narrative.Locked) || house.steam.penalty.Active ||
         (house.sound.ProtectProgramme && (house.sound.radio.Inspecting ||
          ListenerPerception.Room(Eye.position)==ListenerRoom.Office));
     bool Allowed(ListenerActionRule rule)

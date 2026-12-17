@@ -25,7 +25,7 @@ public sealed partial class RadioCampaign
 {
     internal ListenerRecord Listener {get;private set;}
     bool rehearsal;
-    internal void IsolateRehearsal(){ rehearsal=true;Listener=null; }
+    internal void IsolateRehearsal(){ rehearsal=true;Listener=null;Cry=null; }
     internal bool OwnsListener(RadioCampaign live) =>
         !rehearsal && ReferenceEquals(this,live) && Complete && Heard && Revealed &&
         Progress==Step.Unlocked && Listener!=null && Listener.campaign==Seed;

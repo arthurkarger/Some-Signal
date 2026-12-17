@@ -407,6 +407,12 @@ public sealed class CorridorWalk : MonoBehaviour
                 return true;
             }
         }
+        if(puzzle && puzzle.entry && puzzle.entry.Accessible &&
+            Project(lens,puzzle.entry.handle,false,false,Screen.safeArea,Screen.height,Application.isMobilePlatform,out rect,out ray,true))
+        {
+            targetBox=puzzle.entry.handle;
+            return true;
+        }
         var next=puzzle?puzzle.Available:null;
         if (next && Project(lens,next,next==puzzle.bath.knob,next==puzzle.key,
             Screen.safeArea,Screen.height,Application.isMobilePlatform,out rect,out ray))
@@ -420,7 +426,7 @@ public sealed class CorridorWalk : MonoBehaviour
     }
 
     public static bool Project(Camera camera,BoxCollider targetBox,bool door,bool isKey,
-        Rect safe,int height,bool mobile,out Rect rect,out Ray ray)
+        Rect safe,int height,bool mobile,out Rect rect,out Ray ray,bool trigger=false)
     {
         rect=default;
         ray=default;
@@ -442,7 +448,7 @@ public sealed class CorridorWalk : MonoBehaviour
         Rect screenRect=new Rect(screen.x-size*.5f,screen.y-size*.5f,size,size);
         if (screen.z<=camera.nearClipPlane || !safe.Contains(screenRect.min) || !safe.Contains(screenRect.max)) return false;
         ray=new Ray(eye,delta);
-        var triggers=isKey?QueryTriggerInteraction.Collide:QueryTriggerInteraction.Ignore;
+        var triggers=isKey || trigger?QueryTriggerInteraction.Collide:QueryTriggerInteraction.Ignore;
         if (!Physics.Raycast(ray,out var hit,reach,Physics.DefaultRaycastLayers,triggers) || hit.collider!=targetBox)
             return false;
         rect=new Rect(screen.x-size*.5f,height-screen.y-size*.5f,size,size);

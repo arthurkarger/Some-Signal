@@ -40,6 +40,31 @@ public sealed class RelayCircuit : MonoBehaviour
     [Range(0,1)] public float roomPower = 1;
     float lastRoomPower;
     float spiritDim;
+    readonly float[] supply={1,1,1,1,1,1};
+    float roomSupply=1,lastSupply;
+    // Modulate the baked basis instead of editing lamp goals or rebuilding illumination.
+    internal void StorySupply(float mix,BehindDoorSettings cfg,bool force)
+    {
+        float time=Time.time;
+        if(!force && mix>0 && time-lastSupply<1f/24)return;
+        lastSupply=time;
+        for(int i=0;i<=Count;i++)
+        {
+            float v=1;
+            if(mix>0 && i!=(int)Lamp.Night)
+            {
+                float x=13.31f*i+1.7f;
+                float slow=Mathf.PerlinNoise(x,time/cfg.slow);
+                float fast=Mathf.PerlinNoise(x+7.9f,time/cfg.fast);
+                float drift=(slow-.5f)*.53f+(fast-.5f)*.24f;
+                v=Mathf.Lerp(1,Mathf.Clamp(cfg.average+drift,cfg.minimum,cfg.maximum),mix);
+            }
+            if(i==Count)roomSupply=v;
+            else supply[i]=v;
+        }
+        dirty=true;
+        Apply();
+    }
     internal float SpiritDim => spiritDim;
 
     // Transient supernatural dimming: never overwrite the ordinary lamp levels.
@@ -115,14 +140,14 @@ public sealed class RelayCircuit : MonoBehaviour
     {
         if (Data==null || (!dirty && lastDirect==direct && lastIndirect==indirect && lastRoomPower==roomPower)) return;
         lastRoomPower=roomPower;
-        Shader.SetGlobalFloat("_RelayRoomPower",Mathf.Clamp01(roomPower));
+        Shader.SetGlobalFloat("_RelayRoomPower",Mathf.Clamp01(roomPower*roomSupply));
         Shader.SetGlobalFloat("_RelaySpiritDim",spiritDim);
         FullPower=spiritDim==0;
         for (int k=0;k<Count;k++)
         {
-            float power=levels[k]*(k==(int)Lamp.Night?1f:1f-spiritDim);
+            float power=levels[k]*supply[k]*(k==(int)Lamp.Night?1f:1f-spiritDim);
             gains[k]=new Vector4(power*direct,power*indirect,0,0);
-            FullPower &= levels[k]==1 && direct==1 && indirect==1;
+            FullPower &= supply[k]==1 && levels[k]==1 && direct==1 && indirect==1;
         }
         Shader.SetGlobalVectorArray("_RelayGain",gains);
         Shader.SetGlobalFloat("_RelayFull",FullPower?1:0);

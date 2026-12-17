@@ -64,6 +64,7 @@ public sealed class ReceiverSound : MonoBehaviour
 
     // This supplement can only reach the existing interference layer between programmes.
     float listenerFlutter;
+    internal BehindDoorDirector story;
     internal bool ProtectProgramme
     {
         get
@@ -315,7 +316,11 @@ public sealed class ReceiverSound : MonoBehaviour
         float pass=door ? Mathf.Lerp(door.Transmission,1,door.Interior) : 1;
         float amplitude=active ? pass : 0;
         float best=Campaign.Strength;
-        TickBallerinaLaugh(dt,amplitude,pass);
+        if(Campaign.Cry!=null && Campaign.Cry.Reserved)
+        {
+            if(ballerinaLaugh && ballerinaLaugh.isPlaying)ballerinaLaugh.Stop();
+        }
+        else TickBallerinaLaugh(dt,amplitude,pass);
         whisper.Mix(dt,amplitude,Campaign.InWhisper ? best : 0,fade);
         // An unattended receiver left at the right frequency cannot solve the clue remotely.
         if(dt>0 && radio.Volume>.05f && (radio.Inspecting || (door && door.Interior>.5f)) &&
@@ -335,6 +340,7 @@ public sealed class ReceiverSound : MonoBehaviour
             running|=programs[i].Audible;
         }
         FmBand.Noise(best,out float white,out float interference);
+        if(story && Campaign.InCry)story.Noise(ref white,ref interference);
         staticVoice.Mix(amplitude*white,Mathf.Lerp(520,6100,pass),fade);
         if(Campaign.Receiving<0 && active && dt>0)
             interference+=listenerFlutter;

@@ -168,6 +168,7 @@ static class SteamChecks
             var a=Game.Create(band,seed);a.LoadWhisper();
             Array.Reverse(Resources.items);
             var b=Game.Create(reverse,seed);b.LoadWhisper();
+            CryChecks.Seed(a,b,Check);
             chosen.Add(a.Combination);channels.Add(a.WhisperMHz);
             Check(a.HasWhisper && a.Combination==b.Combination && a.WhisperMHz==b.WhisperMHz &&
                 a.WhisperMHz>=87.9f && a.WhisperMHz<=107.6f,"determinism");
@@ -214,7 +215,7 @@ static class SteamChecks
             var mock=Game.Restore(band,g.Data);
             mock.IsolateRehearsal();mock.LoadWhisper();
             foreach(int digit in v.tiles) mock.Press(digit);
-            Check(mock.Complete && !mock.OwnsListener(g) && mock.Listener==null && g.Listener==null,"sandbox");
+            Check(mock.Complete && !mock.OwnsListener(g) && mock.Cry==null && g.Cry==null && mock.Listener==null && g.Listener==null,"sandbox");
             Check(g.Press(v.tiles[0])==Result.Progress,"abandoned");
             store.Save(g);
             Resources.items=new[]{Make(v.identifier,v.Code==1234?4321:1234)};
@@ -224,7 +225,7 @@ static class SteamChecks
             for(int i=0;i<4;i++)
             {
                 Check(g.Press(v.tiles[i])==(i==3?Result.Solved:Result.Progress),"solve");
-                Check(g.OwnsListener(g)==(i==3),"only fourth tile");
+                Check((g.Cry!=null)==(i==3) && g.OwnsListener(g)==(i==3),"only fourth tile");
             }
             var tuning=new ListenerTuning();
             Check(g.Listener.phase==ListenerPhase.Quiet && !g.Listener.Advance(9,tuning),"silence");
@@ -249,7 +250,8 @@ static class SteamChecks
             Check(Game.Restore(band,ancient).Listener.phase==ListenerPhase.Observing,"legacy completion");
             store.Save(g);g=store.Open(band);
             Check(g.Complete && g.Press(1)==Result.Ignored && g.Errors==4 && g.Seed==seed,"single completion");
-            Check(store.NewCampaign(band).Seed!=seed && !store.Open(band).Complete,"new campaign");
+            CryChecks.Completed(g,store,band,Check);
+            Check(store.NewCampaign(band).Seed!=seed && !store.Open(band).Complete && store.Open(band).Cry==null,"new campaign");
         }
     }
     public static void Main()
@@ -264,7 +266,7 @@ static class SteamChecks
         Check(ListenerEvidence.View(true,.05f,.12f,.14f)==ListenerSight.Glance && ListenerEvidence.View(true,.05f,.7f,.14f)==ListenerSight.Direct,"brief versus sustained gaze");
         Check(ListenerEvidence.View(false,0,1,.12f)==ListenerSight.Hidden && ListenerEvidence.View(true,.4f,1,.12f)==ListenerSight.Peripheral,"visibility");
         ListenerChecks.Run(Check);
-        try { Climate();Campaigns(dir);Console.WriteLine("PASS: "+tests+" checks"); }
+        try { Climate();Campaigns(dir);CryChecks.Rates(Check);Console.WriteLine("PASS: "+tests+" checks"); }
         finally { if(Directory.Exists(dir)) Directory.Delete(dir,true); }
     }
 }

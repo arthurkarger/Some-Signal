@@ -33,8 +33,20 @@ internal sealed class BathroomReflectionController
         avatar.gameObject.SetActive(false);
     }
 
+    float channel=-1,opacity=-1;
+    bool numberOnly;
+    internal void Inscription(float mhz,bool digitsOnly,float strength)
+    {
+        if(mhz!=channel)SetChannel(mhz);
+        if(digitsOnly!=numberOnly || strength!=opacity)
+        {
+            numberOnly=digitsOnly;opacity=strength;
+            material.SetVector("_EntryWriting",new Vector4(digitsOnly?1:0,strength,0,0));
+        }
+    }
     internal void SetChannel(float mhz)
     {
+        channel=mhz;
         int f=Mathf.RoundToInt(mhz*10);
         material.SetVector("_Digits",new Vector4(f/1000,f/100%10,f/10%10,f%10));
     }

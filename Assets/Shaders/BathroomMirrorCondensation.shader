@@ -9,6 +9,7 @@ Shader "Some Signal/Wet silver"
         _Captured("Valid",Float)=0
         _Fog("Deposit",Float)=0
         _Written("Stroke clock",Float)=0
+        _EntryWriting("Number only / opacity",Vector)=(0,1,0,0)
         _Digits("Station",Vector)=(0,0,0,0)
     }
     SubShader
@@ -23,7 +24,7 @@ Shader "Some Signal/Wet silver"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
-            float4 _Digits;
+            float4 _Digits,_EntryWriting;
             float _Captured,_Fog,_Written;
             CBUFFER_END
             float _RelayRoomPower,_BathLoss;
@@ -39,6 +40,11 @@ Shader "Some Signal/Wet silver"
             float3 writing(float2 uv)
             {
                 float2 p=1-uv;
+                if(_EntryWriting.x>.5)
+                {
+                    p=(p-.5)*float2(.87,.84)+float2(.5,.808);
+                    if(p.y<=.66)return 0;
+                }
                 float3 path=SAMPLE_TEXTURE2D_LOD(_Writing,sampler_Writing,float2(p.x,1-p.y*.75/.66),0).rgb;
                 float at=path.r*7.6;
                 if(p.y>.66)
@@ -53,7 +59,7 @@ Shader "Some Signal/Wet silver"
                     if(x<0 || j>=8 || v<0 || v>1) path=0;
                     at=8.65+3.19*(floor(x)+path.r)/(7+leading);
                 }
-                return path*smoothstep(at,at+.043,_Written);
+                return path*smoothstep(at,at+.043,_Written)*_EntryWriting.y;
             }
             half4 Frag(V i):SV_Target
             {

@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using Game=RadioCampaign;
+
+static class CryChecks
+{
+    static readonly HashSet<int> centers=new HashSet<int>();
+    static float minGap=999;
+    internal static void Seed(Game a,Game b,Action<bool,string> ok)
+    {
+        int channel=a.PickCry();
+        centers.Add(channel);
+        float f=channel/10f;
+        ok(a.Cry==null && channel==b.PickCry() && channel>=878 && channel<=1077,"door channel seed and bounds");
+        for(int i=0;i<a.Count;i++)
+        {
+            float gap=Math.Abs(f-a.Center(i))-a.Station(i).halfWidth-.3f;
+            minGap=Math.Min(gap,minGap);
+            ok(gap>.0999f,"door versus base / reserved stations");
+        }
+        float delta=Math.Abs(f-a.WhisperMHz)-.7f;
+        minGap=Math.Min(minGap,delta);
+        ok(delta>.0999f,"door versus steam");
+        a.Sample(f,true,22);
+        ok(!a.InCry && a.Receiving<0,"unavailable before tiles");
+    }
+
+    internal static void Completed(Game g,RadioCampaignStore store,FmBand.Station[] band,Action<bool,string> ok)
+    {
+        float f=g.Cry.MHz;
+        string seed=g.Seed;
+        var cfg=new CryTiming();
+        ok(g.Cry.stage==CryStage.BathroomCompleted && g.Cry.Reserved && g.OwnsListener(g),"simultaneous reservation");
+        g.Sample(f,true,25);ok(!g.InCry,"no lock during wall");
+        var old=g.Data;old.cry=null;
+        var restored=Game.Restore(band,old);
+        ok(restored.Complete && restored.Cry.MHz==f && restored.Cry.stage==CryStage.BathroomCompleted &&
+            restored.Picture==g.Picture && restored.Variant==g.Variant,"old solved campaign");
+        ok(!restored.OwnsCry(g) && restored.OwnsCry(restored),"detached save cannot start live chapter");
+        var copy=Game.Restore(band,old);
+        copy.IsolateRehearsal();
+        ok(copy.Cry==null && !copy.OwnsCry(copy),"post-completion previews are isolated");
+        var q=new CrySequence(g.Cry,cfg);
+        q.Tick(.01,false,false,0,0,0);q.Tick(4,false,false,0,0,0);
+        store.Save(g);g=store.Open(band);
+        q=new CrySequence(g.Cry,cfg);
+        ok(q.Stage==CryStage.Wall && q.data.elapsed==4 && !q.Touch(),"resume behind tiles");
+        q.Tick(cfg.WallDuration(0)-4-.02,false,false,0,0,0);
+        ok(!q.data.Revealed,"missing wall line reserves time");
+        q.Tick(.03,false,false,0,0,0);
+        ok(q.data.Revealed && q.data.Reserved && !q.data.Physical,"frequency unlocked");
+        q.Tick(9,false,false,0,0,0);
+        ok(q.Ink==0 && q.Erase==1,"dry glass");
+        for(int i=0;i<240;i++)q.Tick(1d/60,false,false,.73f,0,0);
+        ok(q.Ink==1,"reheated glass");
+        q.Tick(.1,false,false,.01f,0,0);
+        ok(q.Ink==0 && q.data.Revealed,"evaporation keeps channel");
+        g.Sample(f+.15f,true,21);
+        ok(g.InCry && !g.CryTuned(true),"partial tuning");
+        g.Sample(f,true,.01f);
+        ok(g.CryTuned(true) && !g.CryTuned(false) && g.Station(g.Receiving).id==Game.CryId &&
+            Math.Abs(g.Center(g.Receiving)-f)<.0001f,"exact station and display");
+        q.Tick(19.9,g.CryTuned(true),false,0,0,0);
+        ok(q.Stage==CryStage.Exposure && q.Wail>.95f && !q.data.Physical,"no early trail");
+        store.Save(g);g=store.Open(band);
+        q=new CrySequence(g.Cry,cfg);
+        ok(q.Stage==CryStage.AwaitingTuning && q.Exposure==0,"load is not listening");
+        g.Sample(f,true,20);q.Tick(20,g.CryTuned(true),false,0,0,0);
+        g.Sample(0,false,0);q.Tick(12,false,false,0,0,0);
+        ok(q.Stage==CryStage.Corridor && q.Wail==1 && q.data.pool>0 && q.VoltageLoss==1,"receiver off after lock");
+        store.Save(g);g=store.Open(band);
+        float pool=q.data.pool;
+        q=new CrySequence(g.Cry,cfg);
+        ok(q.data.Physical && Math.Abs(q.data.pool-pool)<.0001 && q.VoltageLoss==1,"resume physical source");
+        q.Tick(.2,false,true,0,0,0);
+        ok(q.Stage==CryStage.DoorFound && q.Touch() && !q.Touch(),"one handle reply");
+        store.Save(g);
+        var consumed=store.Open(band);
+        ok(consumed.Cry.stage==CryStage.Completed && !consumed.Cry.Reserved,"no replay on quit during line");
+        q.Tick(cfg.ReplyDuration(0)-.03,false,true,0,0,0);
+        ok(q.Stage==CryStage.Reply && q.data.Reserved,"missing door line pause");
+        q.Tick(.04,false,true,0,0,0);
+        q.Tick(90,false,true,0,0,0);
+        ok(q.Stage==CryStage.Completed && q.data.Physical && !q.data.Reserved && q.data.pool==1 &&
+            !q.Touch() && q.Wail==0 && q.VoltageLoss==0,"return to autonomous behavior");
+        store.Save(g);g=store.Open(band);
+        ok(g.Seed==seed && g.Complete && g.Cry.MHz==f && g.Cry.stage==CryStage.Completed && g.Cry.pool==1 &&
+            g.OwnsListener(g) && g.Heard && g.Progress==Game.Step.Unlocked,"persistent reply");
+        var damaged=g.Data;damaged.cry.channel.hundredKHz=damaged.steam.channel.hundredKHz;
+        var repaired=Game.Restore(band,damaged);
+        ok(repaired.Cry.MHz==f && repaired.Cry.stage==CryStage.Completed,"recover bad frequency without repeats");
+    }
+
+    internal static void Rates(Action<bool,string> ok)
+    {
+        var t=new CryTiming();
+        foreach(int fps in new[]{24,30,60,90,120,144})
+        {
+            var s=new CrySequence(new CrySave{stage=CryStage.AwaitingTuning},t);
+            double dt=1d/fps;
+            for(int i=0;i<fps*13;i++)s.Tick(dt,true,false,0,0,0);
+            float before=s.VoltageLoss;
+            s.Tick(dt,false,false,0,0,0);
+            ok(s.Exposure==0 && s.VoltageLoss>0 && s.VoltageLoss<before,"immediate reset and smooth recovery");
+            s.Tick(6,false,false,0,0,0);
+            ok(s.VoltageLoss==0 && s.Wail==0,"power recovers");
+            for(int i=1;i<=fps*20;i++)
+            {
+                s.Tick(dt,true,false,0,0,0);
+                if(i==fps*4)ok(s.StaticSurge==0 && s.RadioCry==0 && s.VoltageLoss==0,"initial noise");
+                if(i==fps*8)ok(s.StaticSurge>0 && s.VoltageLoss==0,"low carrier");
+                if(i==fps*13)ok(s.RadioCry>0 && s.Wail==0 && s.VoltageLoss>0,"distant speaker");
+                if(i==fps*17)ok(s.RadioCry>0 && s.Wail>0,"source handover");
+                ok(s.data.Physical==(i==fps*20),"20 consecutive seconds");
+            }
+        }
+        var q=new CrySequence(new CrySave{stage=CryStage.Wall},t);
+        q.Tick(t.WallDuration(0)+.4,false,false,0,7,0);
+        ok(q.Stage==CryStage.Wall,"real clip overrides estimate");
+        q.Tick(6,false,false,0,7,0);
+        ok(q.Stage==CryStage.AwaitingTuning,"long recording finishes");
+        q.Tick(20,true,false,0,7,0);
+        var rehearsal=new CrySequence(new CrySave{stage=CryStage.DoorFound},t);
+        rehearsal.Touch();
+        rehearsal.Tick(t.ReplyDuration(0)+.2,false,true,0,6,7);
+        ok(rehearsal.Stage==CryStage.Reply,"door clip overrides pause");
+        var reserve=new ListenerNarrative();
+        using(reserve.Reserve())
+        {
+            for(int i=1;i<(int)ListenerAct.Count;i++)
+                ok(!ListenerNarrative.Permit(reserve.Locked,true,true,(ListenerAct)i),"story suppresses all competing tactics");
+        }
+        ok(!reserve.Locked && ListenerNarrative.Permit(false,false,false,ListenerAct.Knock),"autonomy released");
+        var sw=new System.Diagnostics.Stopwatch();
+        long bytes=GC.GetAllocatedBytesForCurrentThread();
+        sw.Start();
+        for(int i=0;i<100000;i++)q.Tick(.016,false,false,0,0,0);
+        sw.Stop();
+        long allocated=GC.GetAllocatedBytesForCurrentThread()-bytes;
+        Console.WriteLine($"Door: {centers.Count} centers, min gap {minGap:F4} MHz. 100000 corridor ticks {sw.Elapsed.TotalMilliseconds:F2} ms, {allocated} B (Mono core).");
+    }
+}

@@ -21,6 +21,10 @@ static class PuzzleReview
         foreach(string sound in new[]{"ParanormalSteps2","SpiritBreath","Steam/Knock"})
             Check(Resources.Load<AudioClip>("Audio/"+sound),"Listener audio "+sound);
         Check(house.bath.release,"Listener latch");
+        var entry=house.entry;
+        Check(entry && entry.listener==gate && entry.house==house && entry.settings &&
+            entry.settings.Valid && entry.handle && entry.handle.isTrigger,"entry binding");
+        Check(entry.Stage==CryStage.Locked,"entry inactive before completion");
         var steam=house.steam;
         Check(steam && steam.view && steam.valve && steam.avatar && steam.glass && steam.ceramic &&
             steam.spray && steam.tap && steam.tiles.Length==4,"bathroom setup");
@@ -89,6 +93,13 @@ static class PuzzleReview
                 try
                 {
                     var safe=new Rect(0,0,w,h);
+                    var handle=house.entry.handle;
+                    var entryView=new Vector3(.02f,1.64f,1.3f);
+                    cam.transform.SetPositionAndRotation(entryView,Quaternion.LookRotation(handle.bounds.center-entryView));
+                    Check(CorridorWalk.Project(cam,handle,false,false,safe,h,mobile,out var entryRect,out _,true),
+                        "entry bolt reachability");
+                    if(mobile)Check(CorridorWalk.TouchHit(entryRect,new Vector2(entryRect.center.x,h-entryRect.center.y),h,h),
+                        "entry touch target");
                     void Use(BoxCollider box,Vector3 eye,bool door=false)
                     {
                         cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(box.bounds.center-eye));

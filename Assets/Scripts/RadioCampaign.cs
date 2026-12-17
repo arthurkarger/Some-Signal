@@ -28,6 +28,7 @@ public sealed partial class RadioCampaign
         public Clue clue;
         public SteamSave steam;
         public string listener;
+        public CrySave cry;
     }
 
     // Fixed integer operations keep releases, Mono and IL2CPP in agreement.
@@ -62,7 +63,7 @@ public sealed partial class RadioCampaign
         int spare=Last-First-(stations.Length-1)*Guard;
         foreach (var station in stations)
         {
-            if (string.IsNullOrWhiteSpace(station.id) || station.id==WhisperId || !ids.Add(station.id) ||
+            if (string.IsNullOrWhiteSpace(station.id) || station.id==WhisperId || station.id==CryId || !ids.Add(station.id) ||
                 !(station.tolerance>=0 && station.tolerance<station.halfWidth &&
                   station.halfWidth>=.05f && station.halfWidth<=FmBand.High-FmBand.Low))
                 throw new InvalidDataException("Invalid FM station "+station.id);
@@ -104,7 +105,7 @@ public sealed partial class RadioCampaign
     readonly FmBand.Station[] catalog;
     readonly Assignment[] channels;
     public string Seed { get; }
-    public int Count => channels.Length+(whisperReady && Revealed ? 1 : 0);
+    public int Count => channels.Length+(Cry!=null && Cry.Revealed?2:whisperReady && Revealed?1:0);
     public int Receiving { get; private set; }=-1;
     public int Locked { get; private set; }=-1;
     public float Strength { get; private set; }
@@ -155,6 +156,7 @@ public sealed partial class RadioCampaign
         var result=new RadioCampaign(stations,ordered,saved.seed,saved.clue){Dirty=legacy || added || !saved.clue.confirmedSpiritSightings};
         result.RestoreSteam(saved.steam,seed);
         result.RestoreListener(saved.listener);
+        result.RestoreCry(saved.cry);
         return result;
     }
 
@@ -184,19 +186,20 @@ public sealed partial class RadioCampaign
         saved.stations.CopyTo(rows,0);
         rows[rows.Length-1]=new Assignment{id=BallerinaStation,
             hundredKHz=free[new Sequence(seed,0x62616c6c6572696eUL).Next(free.Count)]};
-        return new Snapshot{version=Version,seed=saved.seed,stations=rows,clue=saved.clue,steam=saved.steam};
+        return new Snapshot{version=Version,seed=saved.seed,stations=rows,clue=saved.clue,steam=saved.steam,listener=saved.listener,cry=saved.cry};
     }
 
-    internal Snapshot Data => new Snapshot{version=Version,seed=Seed,stations=channels,clue=clue,steam=steam,
+    internal Snapshot Data => new Snapshot{version=Version,seed=Seed,stations=channels,clue=clue,steam=steam,cry=Cry,
         listener=Listener==null?null:UnityEngine.JsonUtility.ToJson(Listener)};
     internal void Saved() => Dirty=false;
-    Assignment Row(int i) => i==channels.Length?steam.channel:channels[i];
+    Assignment Row(int i) => i==channels.Length+1?Cry.channel:i==channels.Length?steam.channel:channels[i];
     public float Center(int i) => Row(i).hundredKHz/10f;
     public double Exposure(int i) => Row(i).exposureSeconds;
-    public FmBand.Station Station(int i) => i==channels.Length?WhisperStation:catalog[i];
+    public FmBand.Station Station(int i) => i==channels.Length+1?CryStation:i==channels.Length?WhisperStation:catalog[i];
 
     public bool Available(int i)
     {
+        if(i==channels.Length+1)return Cry!=null && Cry.Revealed;
         if(i==channels.Length) return whisperReady && Revealed;
         string key=catalog[i].condition;
         if (catalog[i].id==BallerinaStation || key==BathroomCondition)

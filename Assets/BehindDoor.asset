@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b84defd8fc024b9880573ccb92f3e4eb, type: 3}
+  m_Name: BehindDoor
+  m_EditorClassIdentifier:
+  timing:
+    wallDelay: 2.0
+    scratchDelay: 3.2
+    speechDelay: 2.65
+    fade: 0.95
+    missingWall: 3.1
+    missingDoor: 2.6
+    replyDelay: 0.64
+    tuneSeconds: 20.0
+    poolSeconds: 66.0
+    restoreSeconds: 3.8
+    writingSeconds: 3.25
+    eraseSeconds: 1.4
+  sobGain: 0.43
+  scratchGain: 0.27
+  wallGain: 0.58
+  replyGain: 0.54
+  infantGain: 0.36
+  speakerGain: 0.64
+  staticGain: 0.39
+  carrierGain: 0.28
+  doorRange: 19.0
+  wallRange: 9.0
+  minimum: 0.35
+  average: 0.625
+  maximum: 0.85
+  fast: 0.67
+  slow: 2.72
+  amount: 1.0
+  poolWidth: 1.48
+  poolDepth: 1.72
+  roughness: 0.205
+  normalScale: 0.098
+  flowSpeed: 1.0
+  sob: {fileID: 8300000, guid: 511510d9413b4b02919f8ed9d80b34e1, type: 3}
+  grout: {fileID: 8300000, guid: ac7dbc52dd844489a19689af73ba2da0, type: 3}
+  infant: {fileID: 8300000, guid: 36b873c24da5472ca69fe6c961535148, type: 3}
+  carrier: {fileID: 8300000, guid: cf8e2ee1d99d43638699f6ee0996a597, type: 3}
+  wallLine: {fileID: 0}
+  doorLine: {fileID: 0}

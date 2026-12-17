@@ -19,6 +19,7 @@ Shader "Some Signal/Relay Interior"
         _Strength("Normal strength",Float)=0
         _Glow("Emission",Float)=0
         [NoScaleOffset] _Residue("Dust / staining",2D)="gray"{}
+        [NoScaleOffset] _EntryMap("Stain and arrival",2D)="black"{}
         _Floor("Varnished floor",Float)=0
         _Wear("Wall weathering",Float)=0
         _Glass("Cold window",Float)=0
@@ -57,6 +58,7 @@ Shader "Some Signal/Relay Interior"
             float _RelayValid;
 
             #include "RelayLight.hlsl"
+            #include "EntryFilm.hlsl"
 
             struct Attributes
             {
@@ -120,6 +122,11 @@ Shader "Some Signal/Relay Interior"
                     rough += film*(.13h+.44h*stain);
                     baseColor += film*half3(.006,.009,.012);
                 }
+                half entryWet=0;
+                float2 screenX=ddx(p.xz),screenY=ddy(p.xz);
+                UNITY_BRANCH if (_EntryFilm.x>0 && p.y<.016 && p.y>-.003 && p.z>=0 && geo.y>.55 &&
+                    (_Floor>.5 || (p.z<=.122 && abs(p.x)<.432)))
+                    entryWet=EntryWet(p,screenX,screenY,geo,saturate(1-surface.b+length(xy)*.4),stain,baseColor,rough,n);
                 float3 reflected = RelayIBL(p,reflect(-eye,n),rough);
                 // No UV2 is valid on a newly exposed or detached surface.
                 // Keep the corridor environment and roughness-dependent Fresnel.
@@ -137,7 +144,7 @@ Shader "Some Signal/Relay Interior"
                     // More polish along the worn route and dust close to the skirting.
                     half edge = saturate((max(min(abs(p.x),abs(p.z-8.36)),max(-p.x,p.z-8.36))-.66)*3.45);
                     half scuff = saturate(.55h-stain);
-                    rough = clamp(rough+.095h*edge+.105h*scuff-.06h,.185h,.69h);
+                    rough = clamp(rough+(1-entryWet)*(.095h*edge+.105h*scuff-.06h),.185h-.06h*entryWet,.69h);
                     baseColor *= 1.01h+.044h*edge+.1h*stain;
                     // Microdust obscures the reflection near the edge of each run.
                     reflected *= 1-.09h*edge;
@@ -153,7 +160,7 @@ Shader "Some Signal/Relay Interior"
                         mirrorWeight = border;
                     }
                 }
-                float3 f0 = lerp(float3(.04,.04,.04),baseColor,_Metal);
+                float3 f0 = lerp(lerp(float3(.04,.04,.04),float3(.025,.025,.025),entryWet),baseColor,_Metal);
                 float3 albedo=baseColor*(1-_Metal);
                 float4 first = SAMPLE_TEXTURE2D(_Transport,sampler_Transport,i.uv.zw);
                 float2 last = SAMPLE_TEXTURE2D(_Secondary,sampler_Transport,i.uv.zw).rg;

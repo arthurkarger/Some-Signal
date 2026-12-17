@@ -47,7 +47,7 @@ public static partial class CorridorBuilder
     static void FirstImport()
     {
         if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if ((!File.Exists(ScenePath) || !File.Exists(MainMenuBuilder.ScenePath) || !File.Exists(Root + "/RelaySpecular.asset") || !File.Exists(Root + "/CampaignBand.asset") || !File.Exists(Root + "/Bath_Ivory.mat") || !File.Exists(Root + "/SilverSteam.mat") || File.GetLastWriteTimeUtc(ScenePath)<File.GetLastWriteTimeUtc("Assets/Scripts/ListenerActivationGate.cs")) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
+        if ((!File.Exists(ScenePath) || !File.Exists(MainMenuBuilder.ScenePath) || !File.Exists(Root + "/RelaySpecular.asset") || !File.Exists(Root + "/CampaignBand.asset") || !File.Exists(Root + "/Bath_Ivory.mat") || !File.Exists(Root + "/SilverSteam.mat") || File.GetLastWriteTimeUtc(ScenePath)<File.GetLastWriteTimeUtc("Assets/Scripts/BehindDoorDirector.cs")) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
             Generate();
     }
 
@@ -144,6 +144,7 @@ public static partial class CorridorBuilder
             throw new InvalidDataException(string.Join("\n", ShaderUtil.GetShaderMessages(shader).Select(e => e.message)));
         var map = Load<Texture2D>(Art + "Lighting/Transport.png");
         var field = Load<Texture2D>(Art + "Lighting/Direction.png");
+        var entry = Load<Texture2D>(Art + "Steam/Entry_Surface.png");
         if (map.width != 4096 || map.height != 4096 || field.width != 2048 || field.height != 2048)
             throw new InvalidDataException("Incorrect lightmap resolution");
         var result = new Dictionary<string, Material>();
@@ -157,6 +158,7 @@ public static partial class CorridorBuilder
             mat.SetTexture("_BaseMap", Load<Texture2D>(source + "_Base.jpg"));
             mat.SetTexture("_Surface", f.strength > 0 ? Load<Texture2D>(source + "_Surface.png") : null);
             mat.SetTexture("_Transport", map);
+            mat.SetTexture("_EntryMap",entry);
             mat.SetTexture("_Direction", field);
             foreach (var key in new[] { "Secondary", "Combined", "Bounce0", "Bounce1", "Bounce2", "SplitSum" })
                 mat.SetTexture("_"+key,Load<Texture2D>(Art + "Lighting/"+key+".png"));

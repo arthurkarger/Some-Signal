@@ -127,6 +127,7 @@ public sealed partial class RadioCampaign
         if(++cursor<4) return TileResult.Progress;
         steam.complete=Dirty=true;
         BeginListener(false);
+        RestoreCry(null);
         cursor=0;
         return TileResult.Solved;
     }

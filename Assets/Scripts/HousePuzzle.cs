@@ -18,6 +18,7 @@ public sealed class HousePuzzle : MonoBehaviour
     bool dropping;
     ParanormalAudio paranormal;
     public BathroomPuzzleController steam;
+    public BehindDoorDirector entry;
     public GameObject spiritModel;
     PeripheralSpirit spirit;
     internal PeripheralSpirit Spirit => spirit;
@@ -26,7 +27,7 @@ public sealed class HousePuzzle : MonoBehaviour
 
     void LateUpdate()
     {
-        if (paranormal!=null) paranormal.Tick(game);
+        if (paranormal!=null && !(game?.Cry?.Reserved??false)) paranormal.Tick(game);
         if(game==null || !game.Complete) spirit?.Tick(game);
         if (!dropping && lastOffice==office.Aperture && lastBath==bath.Aperture) return;
         lastOffice=office.Aperture;
@@ -94,6 +95,7 @@ public sealed class HousePuzzle : MonoBehaviour
     public bool Use(BoxCollider target,Ray ray)
     {
         if (!target || game==null) return false;
+        if (entry && target==entry.handle)return entry.TryHandle(ray);
         if (steam && target!=office.knob && target!=bath.knob && game.Progress==Step.Unlocked) return steam.Use(target);
         if (target==office.knob || target==bath.knob)
         {

@@ -89,6 +89,7 @@ public sealed class BathroomPuzzleController : MonoBehaviour
     }
 
     internal bool ListenerAbsence {get;set;}
+    internal float Deposit=>climate.Fog;
     internal bool Flowing => climate.Running;
     bool Inside => ParanormalAudio.InsideBathroom(view.transform.position);
     internal BoxCollider Target(out Ray ray)
@@ -181,6 +182,15 @@ public sealed class BathroomPuzzleController : MonoBehaviour
         float written=game.HasWhisper || game.Revealed ? climate.Writing : 0;
         float stroke=written>previous && (written<BathroomHumidityController.TextTime ||
             written>BathroomHumidityController.NumberStart) ? .65f+.32f*Mathf.Sin(19*written):0;
+        var chapter=house.entry && house.entry.isActiveAndEnabled?house.entry.Current:null;
+        if(chapter!=null && chapter.data.Revealed)
+        {
+            bool next=chapter.Erase>=1;
+            reflection.Inscription(next?chapter.data.MHz:game.WhisperMHz,next,next?1:1-chapter.Erase);
+            if(next)written=BathroomHumidityController.NumberStart+chapter.Ink*3.25f;
+            stroke=chapter.Writing?.64f+.29f*Mathf.Sin(18*written):0;
+        }
+        else reflection.Inscription(game.WhisperMHz,false,1);
         sound.Tick(eye,inside,flow,stroke,penalty.Breath,penalty.Near,dt);
         bool nearby=inside || (aperture>.015f && (eye.position-new Vector3(1,1.5f,4.7f)).sqrMagnitude<16);
         UnityEngine.Profiling.Profiler.BeginSample("Steam.WaterAndMirror");
@@ -219,6 +229,8 @@ public sealed class BathroomPuzzleController : MonoBehaviour
         if(GUILayout.Button("Falha e reflexo")) Preview("Fail",previewDeposit);
         if(GUILayout.Button("Concluir após sintonia")) Preview("Solve",previewDeposit);
         if(GUILayout.Button("Voltar à campanha")) Preview("Live",previewDeposit);
+        if(house.entry && GUILayout.Button("The Cry Behind the Door"))
+        {showTests=false;house.entry.ToggleDebug();}
         if(GUILayout.Button("Fechar")) showTests=false;
         GUILayout.EndArea();
         GUI.matrix=matrix;
