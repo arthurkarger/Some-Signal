@@ -29,3 +29,10 @@ public sealed partial class ListenerTuning
     [Min(.2f)] public float studyObject=1.1f,repeatWindow=12;
     [Min(10)] public float turnThreshold=68;
 }
+
+public sealed partial class ListenerTuning
+{
+    [Min(15)] public float memoryLifetime=720;
+    [Range(.05f,.8f)] public float reinforcement=.33f;
+    [Min(2)] public float mergeWindow=45;
+}
