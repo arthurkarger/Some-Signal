@@ -50,5 +50,5 @@ MonoBehaviour:
   grout: {fileID: 8300000, guid: ac7dbc52dd844489a19689af73ba2da0, type: 3}
   infant: {fileID: 8300000, guid: 36b873c24da5472ca69fe6c961535148, type: 3}
   carrier: {fileID: 8300000, guid: cf8e2ee1d99d43638699f6ee0996a597, type: 3}
-  wallLine: {fileID: 0}
+  wallLine: {fileID: 8300000, guid: d54cbd842f294e89a7c2d914dbe9c581, type: 3}
   doorLine: {fileID: 0}
