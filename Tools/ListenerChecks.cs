@@ -28,5 +28,12 @@ static class ListenerChecks
         check(b.Mood.irritation>.3f && b.Mood.hostility<=t.hostilityLimit,"repeated errors");
         var other=new ListenerBrain(new ListenerRecord{campaign="test",phase=ListenerPhase.Observing},t);
         check(b.Traits.radio==other.Traits.radio,"stable disposition");
+        data.quiet=0;b.Mood.attention=.7f;f.listening=true;f.staticNoise=true;b.StaticRun=70;
+        b.Think(f,true);check(b.Choose(f,-1,3)==ListenerAct.Silence,"locked");
+        b.Think(f,false);check(b.Goal==ListenerGoal.InfluenceRadio,"static goal");
+        check(b.Choose(f,0,3)==0 && b.Choose(f,1<<5,2)==ListenerAct.Receiver,"utility");
+        b.Started(ListenerAct.Receiver,-1);check(b.Choose(f,-1,3)==0,"exclusive");
+        b.Finish(f,ListenerResponse.Interrupt);check(b.Plan.interrupted==1 && b.Choose(f,-1,3)==0,"recovery");
+        data.quiet=0;b.Plan.last=ListenerAct.Knock;check(b.Choose(f,(1<<1)|(1<<5),3)==0,"repeat and cooldown");
     }
 }

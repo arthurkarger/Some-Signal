@@ -53,3 +53,31 @@ public sealed partial class ListenerTuning
     [Range(.1f,1)] public float hostilityLimit=.71f,patienceDrain=.75f,territoryGain=.8f;
     [Min(3)] public float recovery=21;
 }
+
+[Serializable]
+public sealed class ListenerActionRule
+{
+    public ListenerAct action;
+    [Range(0,1)] public float weight,attention;
+    [Min(1)] public float cooldown,range;
+    [Min(.1f)] public float duration;
+    [Range(1,3)] public int cost;
+    public ListenerActionRule(ListenerAct a,float w,float threshold,float delay,float time,float distance,int price=1)
+    {action=a;weight=w;attention=threshold;cooldown=delay;duration=time;range=distance;cost=price;}
+}
+public sealed partial class ListenerTuning
+{
+    [Min(1)] public float decideEvery=3.6f,commit=12,deadline=54,reactionWindow=5;
+    [Range(.05f,.95f)] public float ceiling=.72f,silence=.39f,learningWeight=.37f,echoPenalty=.7f;
+    [Range(0,.25f)] public float variationInChoice=.075f,hysteresis=.11f;
+    [Range(.1f,2)] public float testReaction=1,attract=1,influenceRadio=1,pressureGoal=1,observeGoal=1;
+    public ListenerActionRule[] actions={
+        new ListenerActionRule(ListenerAct.Knock,.71f,.14f,45,1,7),
+        new ListenerActionRule(ListenerAct.Steps,.66f,.15f,65,3.6f,8),
+        new ListenerActionRule(ListenerAct.Breath,.64f,.22f,74,4.8f,4),
+        new ListenerActionRule(ListenerAct.Silhouette,.8f,.25f,83,12,8,3),
+        new ListenerActionRule(ListenerAct.Receiver,.91f,.13f,49,2.1f,4),
+        new ListenerActionRule(ListenerAct.Power,.64f,.24f,86,5.8f,9,2),
+        new ListenerActionRule(ListenerAct.Glass,.73f,.25f,95,3.8f,3,2),
+        new ListenerActionRule(ListenerAct.Lure,.64f,.16f,65,1.05f,7)};
+}
