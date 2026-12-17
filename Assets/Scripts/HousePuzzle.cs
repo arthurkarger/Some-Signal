@@ -27,7 +27,7 @@ public sealed class HousePuzzle : MonoBehaviour
 
     void LateUpdate()
     {
-        if (paranormal!=null && !(game?.Cry?.Reserved??false)) paranormal.Tick(game);
+        if (paranormal!=null && !(game?.Cry?.Reserved??false) && !(entry && entry.Opening)) paranormal.Tick(game);
         if(game==null || !game.Complete) spirit?.Tick(game);
         if (!dropping && lastOffice==office.Aperture && lastBath==bath.Aperture) return;
         lastOffice=office.Aperture;

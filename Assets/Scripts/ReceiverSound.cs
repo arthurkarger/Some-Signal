@@ -316,7 +316,7 @@ public sealed class ReceiverSound : MonoBehaviour
         float pass=door ? Mathf.Lerp(door.Transmission,1,door.Interior) : 1;
         float amplitude=active ? pass : 0;
         float best=Campaign.Strength;
-        if(Campaign.Cry!=null && Campaign.Cry.Reserved)
+        if(Campaign.Cry!=null && (Campaign.Cry.Reserved || Campaign.Cry.Opening))
         {
             if(ballerinaLaugh && ballerinaLaugh.isPlaying)ballerinaLaugh.Stop();
         }

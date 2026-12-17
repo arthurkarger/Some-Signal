@@ -1,7 +1,7 @@
 using UnityEngine;
 
 [RequireComponent(typeof(CharacterController))]
-public sealed class CorridorWalk : MonoBehaviour
+public sealed partial class CorridorWalk : MonoBehaviour
 {
     public Transform view;
     public StudyDoor study;
@@ -180,6 +180,12 @@ public sealed class CorridorWalk : MonoBehaviour
             Suspend();
             return;
         }
+        if (inEntry)
+        {
+            puzzle.entry.AdvanceOpening(Time.deltaTime);
+            UpdateAmbience();
+            return;
+        }
         if (receiver && receiver.Inspecting)
         {
             receiver.ReadInput(Application.isMobilePlatform);
@@ -204,7 +210,9 @@ public sealed class CorridorWalk : MonoBehaviour
             look=new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*mouseSensitivity;
             direction=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
         }
-        if (!receiver || !receiver.Inspecting) Tick(direction, look, Time.deltaTime);
+        if(inEntry){ResetTouch();return;}
+        controlWeight=Mathf.MoveTowards(controlWeight,1,Time.deltaTime/.36f);
+        if (!receiver || !receiver.Inspecting) Tick(direction*controlWeight, look*controlWeight, Time.deltaTime);
         else ResetTouch();
         UpdateAmbience();
     }
@@ -224,7 +232,7 @@ public sealed class CorridorWalk : MonoBehaviour
         motion.Reset();
         vertical = 0;
         if (stepSource) stepSource.Stop();
-        if (body && view) ApplyPose();
+        if (body && view && !inEntry) ApplyPose();
     }
 
     void ApplyPose()
@@ -385,7 +393,7 @@ public sealed class CorridorWalk : MonoBehaviour
         rect=default;
         ray=default;
         targetBox=null;
-        if(suspended || !lens || !Application.isFocused || (receiver && receiver.Inspecting) ||
+        if(inEntry || suspended || !lens || !Application.isFocused || (receiver && receiver.Inspecting) ||
            (!Application.isMobilePlatform && Cursor.lockState!=CursorLockMode.Locked))return false;
         if (receiver && receiver.InReach(lens,out var pixel))
         {

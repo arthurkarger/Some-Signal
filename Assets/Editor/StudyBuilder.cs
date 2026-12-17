@@ -61,7 +61,7 @@ public static partial class CorridorBuilder
     // The original FBX combines the moving parts with the jamb by finish.
     // Keep every face's imported tangents and both UV sets, including the
     // original lightmap charts. Discard just the flat black occluder.
-    static void SplitLeaf(Transform pivot,string tag,float x,float z)
+    static void SplitLeaf(Transform pivot,string tag,float x,float z,NurseryDoor entry=null)
     {
         foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
         {
@@ -69,7 +69,7 @@ public static partial class CorridorBuilder
             string finish = r.name.Split('_').Last();
             if (finish=="Trim")
             {
-                FitHeadStop(r,tag,x,z);
+                if(!entry)FitHeadStop(r,tag,x,z);
                 continue;
             }
             if (finish=="Stucco") continue;
@@ -78,16 +78,26 @@ public static partial class CorridorBuilder
             var triangles = mesh.triangles;
             var fixedFaces = new List<int>();
             var moving = new List<int>();
+            var spindle = new List<int>();
+            var seal = new List<int>();
             for (int j=0; j<triangles.Length; j+=3)
             {
                 Vector3 a=points[triangles[j]], b=points[triangles[j+1]], c=points[triangles[j+2]];
                 Vector3 p=(a+b+c)/3f;
-                if (finish=="Ink" && p.x>x) continue;
+                // Work in the existing side-door convention. At the entry
+                // the slab faces +Z and the hinge is on the positive X jamb.
+                if(entry)p=new Vector3(-p.z,p.y,p.x);
+                if (finish=="Ink" && p.x>x)
+                {
+                    if(entry)for(int k=0;k<3;k++)seal.Add(triangles[j+k]);
+                    continue;
+                }
                 bool leaf = finish=="Walnut" || finish=="Ink" ||
                     (finish=="Brass" && p.z<z+.34f) ||
                     (finish=="Bronze" && Mathf.Abs(p.z-z)<.42f) ||
                     (finish=="Oak" && p.y>.03f && p.y<2.09f && Mathf.Abs(p.z-z)<.40f);
-                var list=leaf?moving:fixedFaces;
+                bool grip=entry && finish=="Brass" && p.x<-.059f && p.z<-.34f;
+                var list=grip?spindle:leaf?moving:fixedFaces;
                 for (int k=0;k<3;k++) list.Add(triangles[j+k]);
             }
             void Keep(List<int> indices, string label, bool dynamicPart)
@@ -106,11 +116,24 @@ public static partial class CorridorBuilder
                 var renderer=obj.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial=r.sharedMaterial;
                 renderer.shadowCastingMode=ShadowCastingMode.Off;
-                if (dynamicPart) obj.transform.SetParent(pivot,true);
+                if (indices==seal)entry.seal=obj;
+                else if (dynamicPart)
+                {
+                    obj.transform.SetParent(indices==spindle?entry.spindle:pivot,true);
+                    if(entry)
+                    {
+                        var film=GetOrCreate("EntryFront_"+finish+".mat",()=>new Material(r.sharedMaterial));
+                        film.CopyPropertiesFromMaterial(r.sharedMaterial);
+                        film.SetFloat("_MovingEntry",1);
+                        renderer.sharedMaterial=film;
+                    }
+                }
                 else GameObjectUtility.SetStaticEditorFlags(obj,StaticEditorFlags.BatchingStatic|StaticEditorFlags.OccludeeStatic);
             }
             Keep(fixedFaces,"Jamb",false);
             Keep(moving,"Leaf",true);
+            Keep(spindle,"Knob",true);
+            Keep(seal,"Closed",false);
             Object.DestroyImmediate(r.gameObject);
         }
     }
@@ -128,6 +151,7 @@ public static partial class CorridorBuilder
             new Vector3(2.61f,1.29f,4.7f),new Vector3(3,2.58f,2.6f));
         Pictures(player,bath);
         BuildSteam(player,bathroomMeshes);
+        BuildNursery(player);
         door.room=Source("Transformer",null,new Vector3(8.87f,1.13f,9.82f));
         door.room.loop=true;
         door.room.clip=Sound("StudyRoom");
@@ -183,7 +207,7 @@ public static partial class CorridorBuilder
         return emitter;
     }
 
-    static MeshRenderer[] BuildRoom(string id,StudyDoor door,Vector3 capture,Vector3 center,Vector3 size)
+    static MeshRenderer[] BuildRoom(string id,StudyDoor door,Vector3 capture,Vector3 center,Vector3 size,NurseryDoor nursery=null)
     {
         var bounds=new Bounds(center,size+Vector3.one*.6f);
         var data=JsonUtility.FromJson<Interior>(Load<TextAsset>(Art+id+".json").text);
@@ -217,10 +241,13 @@ public static partial class CorridorBuilder
             mat.SetFloat("_Cull",(float)(f.name=="Linen"?CullMode.Off:CullMode.Back));
             finishes.Add(f.name,mat);
         }
-        var root=Object.Instantiate(Load<GameObject>(Art+"Models/"+(id=="Bath"?"Bath/":"")+id+".fbx"));
+        string folder=id=="Study" ? "" : id+"/";
+        var root=Object.Instantiate(Load<GameObject>(Art+"Models/"+folder+id+".fbx"));
         root.name=id;
         var meshes=root.GetComponentsInChildren<MeshRenderer>();
-        if(meshes[0].bounds.center.x<0) root.transform.Rotate(0,180,0,Space.World);
+        bool rotate=nursery?meshes.Single(r=>r.name=="Nursery_Cot_Maple").bounds.center.z>0:meshes[0].bounds.center.x<0;
+        if(rotate) root.transform.Rotate(0,180,0,Space.World);
+        if(nursery)nursery.room=root;
         int count=0;
         foreach(var r in meshes)
         {
@@ -236,13 +263,18 @@ public static partial class CorridorBuilder
             r.lightProbeUsage=LightProbeUsage.Off;
             if (r.name.StartsWith(id+"_Leaf_"))
             {
-                r.transform.SetParent(door.transform,true);
+                r.transform.SetParent(nursery?nursery.leaf:door.transform,true);
+                if(nursery)SetProbeMaterial(r,nursery,"Back",new Vector3(.22f,1.1f,-.62f));
                 continue;
             }
+            if(nursery && r.name.StartsWith("Nursery_Spindle",StringComparison.Ordinal))continue;
             var flags=StaticEditorFlags.BatchingStatic|StaticEditorFlags.OccludeeStatic;
+            if(nursery && r.name.StartsWith("Nursery_Shell_",StringComparison.Ordinal))
+                flags|=StaticEditorFlags.OccluderStatic;
             if (r.name.EndsWith("_Lime")||r.name.EndsWith("_Damask")) flags|=StaticEditorFlags.OccluderStatic;
             GameObjectUtility.SetStaticEditorFlags(r.gameObject,flags);
-            if (r.name.StartsWith("Study_Pens_") || r.name=="Study_Chair_Brass")
+            if (r.name.StartsWith("Study_Pens_") || r.name=="Study_Chair_Brass" ||
+                (nursery && (r.name.EndsWith("_Beads") || r.name=="Nursery_Cot_Brass" || r.name=="Nursery_Rug_Hem")))
             {
                 var lod=r.gameObject.AddComponent<LODGroup>();
                 lod.SetLODs(new[]{new LOD(.024f,new Renderer[]{r})});

@@ -15,7 +15,7 @@ public static partial class CorridorBuilder
         var gate=puzzle.gameObject.AddComponent<ListenerActivationGate>();
         gate.house=puzzle;
         gate.settings=Load<ListenerSettings>("Assets/Listener.asset");
-        // Door_In stays part of the baked FBX. Only the existing brass receives a trigger.
+        // Use the original spindle until the player commits to opening the door.
         var story=puzzle.entry=new GameObject("The Cry Behind the Door").AddComponent<BehindDoorDirector>();
         story.house=puzzle;
         story.listener=gate;

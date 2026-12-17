@@ -21,6 +21,7 @@ Shader "Some Signal/Relay Interior"
         [NoScaleOffset] _Residue("Dust / staining",2D)="gray"{}
         [NoScaleOffset] _EntryMap("Stain and arrival",2D)="black"{}
         [NoScaleOffset] _SprayMap("Entry impact / runoff / slopes",2D)="black"{}
+        [HideInInspector] _MovingEntry("Hinged front",Float)=0
         _Floor("Varnished floor",Float)=0
         _Wear("Wall weathering",Float)=0
         _Glass("Cold window",Float)=0
@@ -46,7 +47,7 @@ Shader "Some Signal/Relay Interior"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint, _Loose;
-                half _Rough, _Metal, _Strength, _Glow, _Wear, _Cull, _Floor, _Glass, _Cloth;
+                half _Rough, _Metal, _Strength, _Glow, _Wear, _Cull, _Floor, _Glass, _Cloth, _MovingEntry;
             CBUFFER_END
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_Surface); SAMPLER(sampler_Surface);
@@ -126,15 +127,24 @@ Shader "Some Signal/Relay Interior"
                 half entryWet=0;
                 half metal = _Metal;
                 // Take derivatives before any per-pixel projection decisions.
-                float3 screenX=ddx(p),screenY=ddy(p);
-                UNITY_BRANCH if (_EntryFilm.x>0 && p.z>=0 && p.y>-.003)
+                // The spray belongs to the corridor face. Reconstruct its
+                // closed position without changing world-space lighting or UV2.
+                float3 filmPoint=p;
+                UNITY_BRANCH if (_MovingEntry>.5)
                 {
-                    bool boards = _Floor>.5 || (p.y<.016 && p.z<=.122 && abs(p.x)<.432 && geo.y>.55);
+                    float2 offset=p.xz-_EntrySwing.xy;
+                    filmPoint.xz=_EntrySwing.xy+float2(dot(offset,_EntrySwing.zw),
+                        offset.y*_EntrySwing.z-offset.x*_EntrySwing.w);
+                }
+                float3 screenX=ddx(filmPoint),screenY=ddy(filmPoint);
+                UNITY_BRANCH if (_EntryFilm.x>0 && filmPoint.z>=-.0001 && p.y>-.003)
+                {
+                    bool boards = _Floor>.5 || (_MovingEntry<.5 && p.z>=0 && p.y<.016 && p.z<=.122 && abs(p.x)<.432 && geo.y>.55);
                     // Restrict to the first span. Leave the sconce and loose props alone.
                     UNITY_BRANCH if (p.z<3.52 && abs(p.x)<.965 && p.y<=2.584 && _Glow==0 &&
                         (_Loose.w<.5 || abs(p.x)>.953) &&
                         !(p.x<-.54 && abs(p.z-2.65)<.14 && abs(p.y-2.02)<.28 && p.x>-.949))
-                        entryWet=EntrySpray(p,screenX,screenY,geo,boards,stain,baseColor,rough,n,metal);
+                        entryWet=EntrySpray(filmPoint,screenX,screenY,geo,boards,stain,baseColor,rough,n,metal);
                     // The advancing pool and the long trail sit above the older impact.
                     UNITY_BRANCH if (boards)
                         entryWet=max(entryWet,EntryWet(p,screenX.xz,screenY.xz,geo,
@@ -224,7 +234,7 @@ Shader "Some Signal/Relay Interior"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint, _Loose;
-                half _Rough, _Metal, _Strength, _Glow, _Wear, _Cull, _Floor, _Glass, _Cloth;
+                half _Rough, _Metal, _Strength, _Glow, _Wear, _Cull, _Floor, _Glass, _Cloth, _MovingEntry;
             CBUFFER_END
             struct DepthInput
             {

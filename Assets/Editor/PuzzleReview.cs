@@ -25,6 +25,30 @@ static class PuzzleReview
         Check(entry && entry.listener==gate && entry.house==house && entry.settings &&
             entry.settings.Valid && entry.handle && entry.handle.isTrigger,"entry binding");
         Check(entry.Stage==CryStage.Locked,"entry inactive before completion");
+        var nursery=entry.nursery;
+        Check(nursery && nursery.leaf && nursery.room && nursery.portal && !nursery.portal.open &&
+            nursery.seal && nursery.spindle.childCount>0 && nursery.handle==entry.handle &&
+            nursery.latch.clip && nursery.pin.clip && nursery.wood.clip,"nursery links");
+        Check(nursery.room.GetComponentsInChildren<MeshRenderer>(true).Any(r=>r.name=="Nursery_Cot_Cotton"),
+            "nursery mattress");
+        // Sweep a controller-sized capsule out and back without touching the active campaign.
+        var previous=nursery.leaf.localRotation;
+        try
+        {
+            Physics.SyncTransforms();
+            Vector3 basePoint=new Vector3(0,.32f,.36f);
+            Vector3 topPoint=new Vector3(0,1.5f,.36f);
+            Check(Physics.CapsuleCast(basePoint,topPoint,.28f,Vector3.back,out var closed,1.6f,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) && closed.collider==nursery.slab,
+                "closed entry blocks walking");
+            nursery.leaf.localRotation=Quaternion.Euler(0,-EntryMotion.Angle(EntryMotion.Duration),0);
+            Physics.SyncTransforms();
+            Check(!Physics.CapsuleCast(basePoint,topPoint,.28f,Vector3.back,3.25f,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore),"route to cot");
+            Check(!Physics.CapsuleCast(basePoint+Vector3.back*3.25f,topPoint+Vector3.back*3.25f,.28f,
+                Vector3.forward,3.25f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore),"route back");
+        }
+        finally {nursery.leaf.localRotation=previous;Physics.SyncTransforms();}
         var steam=house.steam;
         Check(steam && steam.view && steam.valve && steam.avatar && steam.glass && steam.ceramic &&
             steam.spray && steam.tap && steam.tiles.Length==4,"bathroom setup");

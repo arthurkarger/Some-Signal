@@ -3,6 +3,7 @@
 // R dried paths, G normalized connected arrival time, BA tangent slopes.
 // The floor keeps its original UV2 and uses the same GGX, probe and mirror paths.
 TEXTURE2D(_EntryMap);
+float4 _EntrySwing;    // hinge XZ, cosine and sine of the opening angle
 float4 _EntryFilm;     // strength, flood clock, width, depth
 float4 _EntryFinish;   // perceptual roughness, ripple amplitude, flow rate
 
@@ -70,6 +71,7 @@ half EntrySpray(float3 p,float3 dx,float3 dy,half3 geo,bool boards,half patina,
     half2 slope = ink.ba-.502h;
     half3 relief = flatFace ? half3(slope.x,0,slope.y) :
                    (endWall ? half3(slope,0) : half3(0,slope.y,slope.x));
+    if (_MovingEntry>.5) relief.xz=relief.x*_EntrySwing.zw;
     half3 level = lerp(normal,geo,.47h*fresh*mass);
     normal = normalize(lerp(normal,level+relief*_EntryFinish.y*(1.6h+bead),cover));
     return cover*fresh;

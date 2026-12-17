@@ -88,30 +88,67 @@ static class CryChecks
         ok(q.Stage==CryStage.DoorFound && q.Touch() && !q.Touch(),"one handle reply");
         store.Save(g);
         var consumed=store.Open(band);
-        ok(consumed.Cry.stage==CryStage.Completed && !consumed.Cry.Reserved,"no replay on quit during line");
-        q.Tick(cfg.ReplyDuration(0)-.03,false,true,0,0,0);
+        ok(consumed.Cry.stage==CryStage.Reply && !consumed.Cry.BeginOpening(),"quit cannot bypass reply");
+        q.Tick(1.25,false,true,0,0,0);
+        store.Save(g);g=store.Open(band);
+        q=new CrySequence(g.Cry,cfg);
+        ok(q.data.elapsed==1.25 && !q.Touch(),"reply resumes without another rattle");
+        q.Tick(cfg.ReplyDuration(0)-1.25-.03,false,true,0,0,0);
         ok(q.Stage==CryStage.Reply && q.data.Reserved,"missing door line pause");
         q.Tick(.04,false,true,0,0,0);
         q.Tick(90,false,true,0,0,0);
         ok(q.Stage==CryStage.Completed && q.data.Physical && !q.data.Reserved && q.data.pool==1 &&
-            !q.Touch() && q.Wail==0 && q.VoltageLoss==0,"return to autonomous behavior");
+            !q.Touch() && q.Wail==1 && q.VoltageLoss==0,"return to autonomous behavior");
         store.Save(g);g=store.Open(band);
         ok(g.Seed==seed && g.Complete && g.Cry.MHz==f && g.Cry.stage==CryStage.Completed && g.Cry.pool==1 &&
             g.OwnsListener(g) && g.Heard && g.Progress==Game.Step.Unlocked,"persistent reply");
         g.Sample(f,true,22);
         ok(g.Receiving==music && !g.InCry && !g.CryTuned(true),"music continues without replay after completion");
+        ok(g.Cry.Unlocked && !g.Cry.Open && !g.Cry.Opening,"existing completed saves wait for handle");
+        ok(g.Cry.BeginOpening() && !g.Cry.BeginOpening(),"single activation");
+        g.Cry.AdvanceOpening(5.38);
+        store.Save(g);g=store.Open(band);
+        ok(g.Cry.Opening && g.Cry.Hushed && Math.Abs(g.Cry.nurserySeconds-5.38)<.001 &&
+            !g.Cry.BeginOpening() && EntryMotion.Angle(g.Cry.nurserySeconds)==9,"resume at first pause");
+        g.Cry.AdvanceOpening(8);
+        store.Save(g);g=store.Open(band);
+        ok(g.Cry.Open && !g.Cry.Opening && !g.Cry.BeginOpening() && g.Cry.pool==1 &&
+            new CrySequence(g.Cry,cfg).Wail==0 && g.Cry.MHz==f,"permanent quiet open passage");
+        var bad=g.Data;
+        bad.cry.stage=CryStage.DoorFound;
+        var guarded=Game.Restore(band,bad);
+        ok(!guarded.Cry.Open && !guarded.Cry.BeginOpening() && guarded.Cry.nurserySeconds==0,"ignore premature clock");
+        g=store.Open(band);
         var damaged=g.Data;damaged.cry.channel.hundredKHz=damaged.steam.channel.hundredKHz;
         var repaired=Game.Restore(band,damaged);
-        ok(repaired.Cry.MHz==f && repaired.Cry.stage==CryStage.Completed,"recover bad frequency without repeats");
+        ok(repaired.Cry.MHz==f && repaired.Cry.Open,"recover bad frequency without repeats");
     }
 
     internal static void Rates(Action<bool,string> ok)
     {
         var t=new CryTiming();
+        for(var stage=CryStage.Locked;stage<CryStage.Completed;stage++)
+            ok(!new CrySave{stage=stage}.BeginOpening(),"guard every mandatory stage");
+        ok(EntryMotion.FirstGap-EntryMotion.Approach==2 && EntryMotion.Duration>=8 && EntryMotion.Duration<=12,"shot duration");
         foreach(int fps in new[]{24,30,60,90,120,144})
         {
             var s=new CrySequence(new CrySave{stage=CryStage.AwaitingTuning},t);
             double dt=1d/fps;
+            var passage=new CrySequence(new CrySave{stage=CryStage.Completed},t);
+            passage.data.BeginOpening();
+            float last=0;
+            for(int i=0;i<fps*11;i++)
+            {
+                passage.data.AdvanceOpening(dt);
+                double time=passage.data.nurserySeconds;
+                float angle=EntryMotion.Angle(time);
+                ok(angle>=last && angle<=94 && (time>=EntryMotion.FirstGap || angle==0),"no backtracking or early gap");
+                ok((passage.Wail==0)==(time>=EntryMotion.FirstGap),"cut both cry paths at motion");
+                if(time>=5.32 && time<=5.79)ok(angle==9,"first pause");
+                if(time>=7.54 && time<=7.88)ok(angle==38,"second pause");
+                last=angle;
+            }
+            ok(passage.data.Open && last==94 && !passage.data.BeginOpening(),"one reveal per save");
             for(int i=0;i<fps*13/2;i++)s.Tick(dt,true,false,0,0,0);
             float before=s.VoltageLoss;
             s.Tick(dt,false,false,0,0,0);

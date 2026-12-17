@@ -54,6 +54,7 @@ public static partial class CorridorBuilder
         if (!File.Exists(ScenePath) || !File.Exists(MainMenuBuilder.ScenePath) ||
             !File.Exists(Root + "/RelaySpecular.asset") || !File.Exists(Root + "/CampaignBand.asset") ||
             !File.Exists(Root + "/Bath_Ivory.mat") || !File.Exists(Root + "/SilverSteam.mat") ||
+            !File.Exists(Root + "/Nursery_Wallpaper.mat") ||
             !door || !door.HasProperty("_SprayMap") || !door.GetTexture("_SprayMap") ||
             File.GetLastWriteTimeUtc(ScenePath) < File.GetLastWriteTimeUtc("Assets/Scripts/BehindDoorDirector.cs"))
             Generate();
@@ -282,7 +283,26 @@ public static partial class CorridorBuilder
         Box(3.52f,.44f,3.75f,.45f,.88f,.66f);
         Box(3.78f,1.3f,7.31f,5.64f,2.6f,.18f);
         Box(2.82f,1.3f,9.41f,7.56f,2.6f,.18f);
-        Box(0,1.3f,-.09f,1.92f,2.6f,.18f);
+        // The hinged slab now seals the centre of the 88 cm opening.
+        Box(-1.82f,1.445f,-.08f,2.76f,2.89f,.16f);
+        Box(1.82f,1.445f,-.08f,2.76f,2.89f,.16f);
+        Box(0,2.49f,-.08f,.88f,.80f,.16f);
+        Box(0,-.10f,-3.10f,6.4f,.20f,6.20f);
+        Box(0,1.445f,-6.28f,6.56f,2.89f,.16f);
+        Box(-3.28f,1.445f,-3.1f,.16f,2.89f,6.2f);
+        Box(3.28f,1.445f,-3.1f,.16f,2.89f,6.2f);
+        Box(0,.51f,-3.85f,1.476f,1.02f,.82f);
+        Box(.0f,1.394f,-3.93f,1.45f,.775f,.55f);
+        Box(-2.835f,.55f,-4.62f,.70f,1.10f,1.41f);
+        Box(-2.83f,.57f,-2.13f,.70f,1.14f,1.41f);
+        Box(1.94f,.75f,-6.025f,1.75f,1.50f,.35f);
+        Box(2.5f,.23f,-1.65f,.55f,.46f,.55f);
+        Box(-2.11f,.30f,-4.98f,.45f,.60f,.42f);
+        Box(3.045f,1.35f,-3.44f,.31f,2.70f,3.24f);
+        var rocker=new GameObject("Rocking chair clearance");
+        rocker.transform.SetParent(collision.transform,false);
+        rocker.transform.SetPositionAndRotation(new Vector3(1.72f,.60f,-4.52f),Quaternion.Euler(0,35,0));
+        rocker.AddComponent<BoxCollider>().size=new Vector3(.70f,1.20f,1.06f);
         // The final wall wraps the original 88 cm door opening.
         Box(6.675f,1.3f,7.14f,.15f,2.6f,1.56f);
         Box(6.675f,1.3f,9.58f,.15f,2.6f,1.56f);
@@ -376,7 +396,10 @@ public static partial class CorridorBuilder
         optics.circuit=circuit;
         if (optics.boards.Length != 5) throw new InvalidDataException("Incorrect floor layer");
         var group = new GameObject("Spatial irradiance").AddComponent<LightProbeGroup>();
-        group.probePositions = circuit.Data.samples.Select(p => p.position).ToArray();
+        var nursery=JsonUtility.FromJson<RelayCircuit.Field>(Load<TextAsset>(Art+"Lighting/NurseryProbes.json").text);
+        if(nursery.samples.Length<30)throw new InvalidDataException("Incomplete nursery probes");
+        circuit.nurserySamples=nursery.samples;
+        group.probePositions = circuit.Data.samples.Concat(nursery.samples).Select(p => p.position).ToArray();
         Debug.Log($"Relay field {circuit.Data.samples.Length} probes, valid fraction {circuit.Data.samples.Min(p=>p.validity):F4}, {circuit.reflections.depth} GGX layers");
         cam.AddComponent<AudioListener>();
         player.AddComponent<CorridorWalk>().view = cam.transform;

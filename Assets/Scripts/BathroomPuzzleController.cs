@@ -242,6 +242,7 @@ public sealed class BathroomPuzzleController : MonoBehaviour
         $"{water.Count} quads • RT {reflection.Resolution}px • {reflection.Captures} capturas\n"+JsonUtility.ToJson(game.Data.steam);
     public void Preview(string action,float fog)
     {
+        if(house.entry && house.entry.Opening)return;
         if(action=="Live"){ Restore(house.sound.Campaign); return; }
         if(game==null || game.Progress!=Campaign.Step.Unlocked) return;
         if(!Sandbox)

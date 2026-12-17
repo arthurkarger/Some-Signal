@@ -9,6 +9,7 @@ public sealed partial class BehindDoorDirector : MonoBehaviour
     public HousePuzzle house;
     public ListenerActivationGate listener;
     public BoxCollider handle;
+    public NurseryDoor nursery;
     public BehindDoorSettings settings;
     public event Action OnEntryAnswered;
     public CryStage Stage=>live?.Stage??CryStage.Locked;
@@ -30,12 +31,20 @@ public sealed partial class BehindDoorDirector : MonoBehaviour
             return live;
         }
     }
-    internal bool Accessible => isActiveAndEnabled && Current!=null && Current.data.Physical;
+    internal bool Accessible
+    {
+        get
+        {
+            var seq=Current;
+            return isActiveAndEnabled && seq!=null && seq.data.Physical &&
+                seq.Stage!=CryStage.Reply && (!seq.data.Unlocked || (seq==live && seq.data.nurserySeconds==0));
+        }
+    }
     internal bool Reserved=>lease!=null;
     static float Duration(AudioClip clip)=>clip && clip.samples>0?clip.length:0;
     void Start()
     {
-        if(!house || !house.sound || !house.steam || !handle || !house.circuit)
+        if(!house || !house.sound || !house.steam || !handle || !nursery || !house.circuit)
         {Debug.LogError("BehindDoor scene binding missing",this);enabled=false;return;}
         if(!settings || !settings.Valid)
         {
@@ -64,8 +73,11 @@ public sealed partial class BehindDoorDirector : MonoBehaviour
     }
     void Enter(CrySequence sequence)
     {
-        if(listener && sequence.data.Reserved && lease==null)lease=listener.ReserveStory();
+        if(listener && (sequence.data.Reserved || sequence.data.Opening) && lease==null)lease=listener.ReserveStory();
         if(sound==null)sound=new BehindDoorSound(transform,house,settings,handle.bounds.center);
+        sound.RestoreInfant();
+        nursery.Restore(sequence.data);
+        if(sequence.data.Hushed)sound.SilenceInfant();
         Render(sequence,true);
     }
     internal void Noise(ref float white,ref float beat)
@@ -82,10 +94,38 @@ public sealed partial class BehindDoorDirector : MonoBehaviour
     {
         if(!Accessible || cooldown>0 || !CorridorWalk.InteractionRaycast(ray,HousePuzzle.Reach,QueryTriggerInteraction.Collide,out var hit) || hit.collider!=handle)return false;
         var sequence=Current;
+        if(sequence.data.Unlocked)
+        {
+            if(sequence!=live || !sequence.data.BeginOpening())return false;
+            if(listener && lease==null)lease=listener.ReserveStory();
+            nursery.Restore(sequence.data);
+            Save();
+            return true;
+        }
         cooldown=.72f;
         sound.Rattle();
         if(sequence.Touch() && sequence==live)Save();
         return true;
+    }
+    internal bool Opening => live!=null && Current==live && live.data.Opening && isActiveAndEnabled;
+    // Driven before ordinary movement and before the planar reflection refresh.
+    internal void AdvanceOpening(float dt)
+    {
+        if(!Opening || AudioListener.pause)return;
+        var state=live.data;
+        double previous=state.nurserySeconds;
+        state.AdvanceOpening(Mathf.Min(.1f,dt));
+        bool cracked=previous<EntryMotion.FirstGap && state.Hushed;
+        if(cracked)sound.SilenceInfant();
+        nursery.Animate(previous,state);
+        campaign.MarkCry();
+        if(cracked)Save();
+        if(state.Open)
+        {
+            house.Narrative?.Protect(2);
+            lease?.Dispose();lease=null;
+            Save();
+        }
     }
     void Save()
     {
@@ -112,7 +152,7 @@ public sealed partial class BehindDoorDirector : MonoBehaviour
         }
         if(paused){sound.Pause(false);paused=false;}
         float dt=Time.deltaTime;
-        if(seq.Stage==CryStage.Completed && seq.data.pool>=1 && !voltageActive &&
+        if(seq.data.Open && seq.data.pool>=1 && !voltageActive &&
             cooldown==0 && house.steam.Deposit<.08f && seq.Ink==0 && seq==live)return;
         cooldown=Mathf.Max(0,cooldown-dt);
         var view=house.steam.view.transform;
@@ -120,7 +160,7 @@ public sealed partial class BehindDoorDirector : MonoBehaviour
         var radio=house.sound.radio;
         bool tuned=campaign.CryTuned(radio.Powered && radio.Volume>.05f &&
             (radio.Inspecting || house.office.Interior>.5f));
-        var toDoor=handle.bounds.center-eye;
+        var toDoor=handle.transform.position-eye;
         bool found=eye.z<2.3f && Mathf.Abs(eye.x)<.93f && Vector3.Dot(view.forward,toDoor.normalized)>.38f;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         if(seq==preview)tuned=testTuned;
@@ -129,16 +169,17 @@ public sealed partial class BehindDoorDirector : MonoBehaviour
         try
         {
             var prior=seq.Stage;
-            bool advancing=seq.data.Reserved || seq.data.pool<1;
+            bool pooling=seq.data.Physical && seq.data.pool<1;
+            bool advancing=!seq.data.Open || pooling;
             bool changed=seq.Tick(dt,tuned,found,house.steam.Deposit,Duration(settings.wallLine),Duration(settings.doorLine));
             if(seq==live)
             {
-                bool durable=prior==CryStage.Wall || (seq.data.Physical && seq.data.pool<1);
+                bool durable=prior==CryStage.Wall || prior==CryStage.Reply || (seq.data.Physical && seq.data.pool<1);
                 if(durable){campaign.MarkCry();checkpoint+=dt;}
                 bool tuning=prior==CryStage.Exposure || prior==CryStage.AwaitingTuning;
                 // FM sweeps can cross this channel repeatedly. Dwell is transient.
                 if((changed && (!tuning || seq.data.Physical)) || checkpoint>=5 ||
-                    (checkpoint>0 && seq.data.pool>=1))Save();
+                    (pooling && seq.data.pool>=1))Save();
             }
             if(changed && seq.Stage==CryStage.Completed)
             {
@@ -174,6 +215,7 @@ public sealed partial class BehindDoorDirector : MonoBehaviour
     void Release()
     {
         lease?.Dispose();lease=null;
+        if(nursery)nursery.Cancel();
         sound?.Stop();paused=false;
         if(voltageActive && house && house.circuit)house.circuit.StorySupply(0,settings,true);
         voltageActive=false;

@@ -29,6 +29,7 @@ public sealed class RelayCircuit : MonoBehaviour
     }
     [Serializable] public sealed class Field { public Probe[] samples; public Source[] sources; }
 
+    public Probe[] nurserySamples;
     public TextAsset transport;
     public Texture2DArray reflections;
     [Range(0,1)] public float direct = 1;
@@ -168,9 +169,24 @@ public sealed class RelayCircuit : MonoBehaviour
 
     // Directional irradiance / pi in scene units. This is also the CPU fallback
     // for future movable receivers. The current static meshes sample UV2.
+    public Vector3 NurseryLight(Vector3 p)
+    {
+        if(nurserySamples==null)return Vector3.zero;
+        float total=0;
+        Vector3 light=Vector3.zero;
+        foreach(var probe in nurserySamples)
+        {
+            float weight=1/(.16f+(p-probe.position).sqrMagnitude);
+            total+=weight*weight;
+            light+=probe.dc*(weight*weight);
+        }
+        return light/Mathf.Max(.00001f,total);
+    }
+
     public Vector3 SampleIndirect(Vector3 p,Vector3 dir)
     {
         if (Data==null) return Vector3.zero;
+        if(p.z<=-.45f)return NurseryLight(p)*(roomPower*roomSupply);
         float weights=0;
         Vector3 sum=Vector3.zero;
         foreach (var s in Data.samples)
@@ -186,6 +202,7 @@ public sealed class RelayCircuit : MonoBehaviour
             sum+=e*w;
             weights+=w;
         }
-        return sum/Mathf.Max(.00001f,weights);
+        Vector3 corridor=sum/Mathf.Max(.00001f,weights);
+        return p.z>=0?corridor:Vector3.Lerp(corridor,NurseryLight(p)*(roomPower*roomSupply),-p.z/.45f);
     }
 }

@@ -74,6 +74,17 @@ internal sealed class BehindDoorSound
         distortion=carrier.source.gameObject.AddComponent<AudioDistortionFilter>();
         all=new[]{sob,scratch,wallVoice,doorVoice,latch,doorCry,radioCry,carrier};
     }
+    public void SilenceInfant()
+    {
+        doorCry.Stop();
+        radioCry.Stop();
+        // Flush the short delay line as well as the dry signal.
+        doorCry.source.GetComponent<AudioReverbFilter>().enabled=false;
+    }
+    public void RestoreInfant()
+    {
+        doorCry.source.GetComponent<AudioReverbFilter>().enabled=true;
+    }
     public void Rattle()
     {
         var a=latch.source;

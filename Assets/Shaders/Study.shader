@@ -17,6 +17,7 @@ Shader "Some Signal/Study"
         _Strength("Normal",Float)=1
         _Glow("Emission",Float)=0
         _ProbeDiffuse("Dynamic receiver",Float)=0
+        [HideInInspector] _LocalLight("Local probe irradiance",Vector)=(0,0,0,0)
         _Bath("Bathroom",Float)=0
         _Tiles("Pressed ceramic",Float)=0
         _Tallies("Engraved strokes",Float)=1
@@ -42,7 +43,7 @@ Shader "Some Signal/Study"
 
 
             CBUFFER_START(UnityPerMaterial)
-                float4 _RoomMin, _RoomMax, _Capture, _ListenerNeck;
+                float4 _RoomMin, _RoomMax, _Capture, _ListenerNeck, _LocalLight;
                 half4 _Tint;
                 half _Rough, _Metal, _Strength, _Glow, _Glass, _Cull, _ProbeDiffuse, _Bath, _Tiles, _Tallies;
             CBUFFER_END
@@ -119,7 +120,8 @@ Shader "Some Signal/Study"
                 half3 incident;
                 // Moving subjects have no room lightmap UV. Use the broadest
                 // directional lobe of the office HDR probe for diffuse light.
-                UNITY_BRANCH if (_ProbeDiffuse > .5)
+                UNITY_BRANCH if (_ProbeDiffuse > 1.5) incident=_LocalLight.rgb;
+                else if (_ProbeDiffuse > .5)
                 {
                     incident = SAMPLE_TEXTURECUBE_LOD(_Probe,sampler_Probe,n,6).rgb;
                 }

@@ -24,10 +24,41 @@ public sealed class CrySave
     public RadioCampaign.Assignment channel;
     public float pool;
     public double elapsed;
+    // Completed is the unlock. A separate clock distinguishes an old unlocked
+    // save, an interrupted reveal and a permanently open passage.
+    public double nurserySeconds;
+    public bool Unlocked => stage==CryStage.Completed;
+    public bool Open => Unlocked && nurserySeconds>=EntryMotion.Duration;
+    public bool Opening => Unlocked && nurserySeconds>0 && !Open;
+    public bool Hushed => Unlocked && nurserySeconds>=EntryMotion.FirstGap;
+    public bool BeginOpening()
+    {
+        if(!Unlocked || nurserySeconds!=0)return false;
+        nurserySeconds=.000001;
+        return true;
+    }
+    public void AdvanceOpening(double dt)
+    {
+        if(Opening && dt>0 && !double.IsInfinity(dt))
+            nurserySeconds=Math.Min(EntryMotion.Duration,nurserySeconds+dt);
+    }
     public bool Revealed => stage>=CryStage.AwaitingTuning;
     public bool Physical => stage>=CryStage.Corridor;
     public bool Reserved => stage>CryStage.Locked && stage<CryStage.Completed;
     public float MHz => channel.hundredKHz/10f;
+}
+
+// Seconds on the same active game clock as the third puzzle.
+public static class EntryMotion
+{
+    public const double Approach=1.95, FirstGap=3.95, Duration=10.8;
+    public static float Ease(double time,double start,double end)
+    {
+        double u=Math.Min(1,Math.Max(0,(time-start)/(end-start)));
+        return (float)(u*u*u*(10+u*(6*u-15)));
+    }
+    public static float Angle(double t) =>
+        9*Ease(t,FirstGap,5.32)+29*Ease(t,5.79,7.54)+56*Ease(t,7.88,10.19);
 }
 
 // No scene references. All times are in active game seconds. A broken lock always
@@ -40,8 +71,8 @@ public sealed class CrySequence
     public float Exposure => Stage==CryStage.Exposure?(float)data.elapsed:0;
     public float Progress => data.Physical?1:Exposure/timing.tuneSeconds;
     public float VoltageLoss {get;private set;}
-    public float Wail => Stage==CryStage.Completed?0:Stage==CryStage.Reply?
-        1-Ramp((float)data.elapsed,0,timing.replyDelay+.7f):Ramp(Progress,.75f,1);
+    public float Wail => data.Hushed?0:Stage==CryStage.Reply?
+        1-.65f*Ramp((float)data.elapsed,0,timing.replyDelay+.7f):Ramp(Progress,.75f,1);
     public float RadioCry => data.Physical?0:Ramp(Progress,.5f,.76f)*(1-Ramp(Progress,.79f,1));
     public float StaticSurge => data.Physical?0:Ramp(Progress,.25f,.5f)*(1-Ramp(Progress,.72f,1));
     public float Erase => data.Revealed?Ramp((float)sinceReveal,0,timing.eraseSeconds):0;
@@ -134,15 +165,17 @@ public sealed partial class RadioCampaign
         bool assigned=saved?.channel!=null && saved.channel.id==CryId;
         bool valid=saved!=null && saved.version==1 && saved.stage>=CryStage.BathroomCompleted && saved.stage<=CryStage.Completed;
         var stage=valid?saved.stage:CryStage.BathroomCompleted;
-        // A player reload is not continuous tuning. A consumed handle line is never replayed.
+        // Keep the remaining reply time. Quitting on the first rattle cannot skip it.
         if(stage==CryStage.Exposure)stage=CryStage.AwaitingTuning;
-        if(stage==CryStage.Reply)stage=CryStage.Completed;
+        double nursery=stage==CryStage.Completed && saved.nurserySeconds>0 &&
+            saved.nurserySeconds<=EntryMotion.Duration?saved.nurserySeconds:0;
         Cry=new CrySave{stage=stage,channel=new Assignment{id=CryId,
             hundredKHz=center,
             exposureSeconds=assigned && saved.channel.exposureSeconds>=0 && saved.channel.exposureSeconds<double.PositiveInfinity?
                 saved.channel.exposureSeconds:0},
-            elapsed=stage==CryStage.Wall && saved.elapsed>=0 && saved.elapsed<86400?saved.elapsed:0,
+            nurserySeconds=nursery,
+            elapsed=(stage==CryStage.Wall || stage==CryStage.Reply) && saved.elapsed>=0 && saved.elapsed<86400?saved.elapsed:0,
             pool=stage>=CryStage.Corridor && saved.pool>=0 && saved.pool<=1?saved.pool:0};
-        Dirty|=!valid || !assigned || saved.channel.hundredKHz!=center || saved.stage!=stage;
+        Dirty|=!valid || !assigned || saved.channel.hundredKHz!=center || saved.stage!=stage || nursery!=saved.nurserySeconds;
     }
 }

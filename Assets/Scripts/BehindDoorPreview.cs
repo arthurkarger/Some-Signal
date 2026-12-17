@@ -10,7 +10,7 @@ public sealed partial class BehindDoorDirector
     Vector2 scroll;
     void Simulate(CryStage stage,float seconds=0)
     {
-        if(campaign==null)return;
+        if(campaign==null || Opening || house.transform.position.z<.3f)return;
         Release();
         testVoltage=-1;
         testTuned=stage==CryStage.Exposure;

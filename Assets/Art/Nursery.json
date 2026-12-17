@@ -1,0 +1,221 @@
+{
+  "materials": [
+    {
+      "name": "Boards",
+      "baseMap": "Boards",
+      "color": "e1e7eb",
+      "metal": 0,
+      "rough": 0.89,
+      "strength": 0.58,
+      "emission": 0
+    },
+    {
+      "name": "Stucco",
+      "baseMap": "Lime",
+      "color": "f5eddc",
+      "metal": 0,
+      "rough": 0.82,
+      "strength": 0.32,
+      "emission": 0
+    },
+    {
+      "name": "Walnut",
+      "baseMap": "Walnut",
+      "color": "efdec9",
+      "metal": 0,
+      "rough": 0.77,
+      "strength": 0.47,
+      "emission": 0
+    },
+    {
+      "name": "Oak",
+      "baseMap": "Walnut",
+      "color": "a28f7e",
+      "metal": 0,
+      "rough": 0.8,
+      "strength": 0.41,
+      "emission": 0
+    },
+    {
+      "name": "Brass",
+      "baseMap": "Alloy",
+      "color": "ffd894",
+      "metal": 0.91,
+      "rough": 0.85,
+      "strength": 0.54,
+      "emission": 0
+    },
+    {
+      "name": "Bronze",
+      "baseMap": "Alloy",
+      "color": "7e6856",
+      "metal": 0.82,
+      "rough": 1.12,
+      "strength": 0.67,
+      "emission": 0
+    },
+    {
+      "name": "Paper",
+      "baseMap": "Lime",
+      "color": "f7dfbb",
+      "metal": 0,
+      "rough": 0.93,
+      "strength": 0.18,
+      "emission": 0
+    },
+    {
+      "name": "Prints",
+      "baseMap": "Prints",
+      "color": "dddddd",
+      "metal": 0,
+      "rough": 0.22,
+      "strength": 0,
+      "emission": 0
+    },
+    {
+      "name": "Linen",
+      "baseMap": "Linen",
+      "color": "e3d9c1",
+      "metal": 0,
+      "rough": 1.05,
+      "strength": 0.36,
+      "emission": 0
+    },
+    {
+      "name": "Wallpaper",
+      "baseMap": "Swallows",
+      "color": "fbfbf6",
+      "metal": 0,
+      "rough": 0.94,
+      "strength": 0.39,
+      "emission": 0
+    },
+    {
+      "name": "Maple",
+      "baseMap": "Boards",
+      "color": "fff4dd",
+      "metal": 0,
+      "rough": 0.69,
+      "strength": 0.31,
+      "emission": 0
+    },
+    {
+      "name": "Milk",
+      "baseMap": "Lime",
+      "color": "fff9ed",
+      "metal": 0,
+      "rough": 0.6,
+      "strength": 0.16,
+      "emission": 0
+    },
+    {
+      "name": "Sage",
+      "baseMap": "Lime",
+      "color": "a4b8ad",
+      "metal": 0,
+      "rough": 0.71,
+      "strength": 0.21,
+      "emission": 0
+    },
+    {
+      "name": "Honey",
+      "baseMap": "Lime",
+      "color": "efb762",
+      "metal": 0,
+      "rough": 0.59,
+      "strength": 0.16,
+      "emission": 0
+    },
+    {
+      "name": "Clay",
+      "baseMap": "Lime",
+      "color": "c57e65",
+      "metal": 0,
+      "rough": 0.65,
+      "strength": 0.12,
+      "emission": 0
+    },
+    {
+      "name": "Blue",
+      "baseMap": "Lime",
+      "color": "799197",
+      "metal": 0,
+      "rough": 0.73,
+      "strength": 0.2,
+      "emission": 0
+    },
+    {
+      "name": "Teddy",
+      "baseMap": "Boucle",
+      "color": "c28654",
+      "metal": 0,
+      "rough": 1,
+      "strength": 0.7,
+      "emission": 0
+    },
+    {
+      "name": "Paw",
+      "baseMap": "Boucle",
+      "color": "ffdeb2",
+      "metal": 0,
+      "rough": 1,
+      "strength": 0.6,
+      "emission": 0
+    },
+    {
+      "name": "Pile",
+      "baseMap": "Boucle",
+      "color": "e7e0ce",
+      "metal": 0,
+      "rough": 1,
+      "strength": 0.68,
+      "emission": 0
+    },
+    {
+      "name": "Hem",
+      "baseMap": "Boucle",
+      "color": "789991",
+      "metal": 0,
+      "rough": 0.97,
+      "strength": 0.57,
+      "emission": 0
+    },
+    {
+      "name": "Cotton",
+      "baseMap": "Linen",
+      "color": "fcf7e4",
+      "metal": 0,
+      "rough": 1,
+      "strength": 0.38,
+      "emission": 0
+    },
+    {
+      "name": "Beads",
+      "baseMap": "Patina",
+      "color": "221914",
+      "metal": 0.1,
+      "rough": 0.35,
+      "strength": 0.1,
+      "emission": 0
+    },
+    {
+      "name": "Shade",
+      "baseMap": "Linen",
+      "color": "ffda9b",
+      "metal": 0,
+      "rough": 0.89,
+      "strength": 0.26,
+      "emission": 2.3
+    },
+    {
+      "name": "Pane",
+      "baseMap": "Lime",
+      "color": "8499b2",
+      "metal": 0,
+      "rough": 0.5,
+      "strength": 0.02,
+      "emission": 0.66
+    }
+  ],
+  "triangles": 61084
+}
