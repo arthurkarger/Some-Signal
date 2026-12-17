@@ -40,6 +40,7 @@ public sealed partial class ListenerActivationGate : MonoBehaviour
 #endif
         float dt=Time.deltaTime;
         if(!Application.isFocused || AudioListener.pause || dt<=0){Interrupt();return;}
+        if(anomalyTime>0){anomalyTime-=dt;world.Tick(dt);}
         if(Phase==ListenerPhase.Observing) {Observe(dt);return;}
         game.ChangedListener();
         if(!game.Listener.Advance(dt,tuning)) return;

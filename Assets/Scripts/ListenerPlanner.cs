@@ -121,3 +121,14 @@ internal sealed partial class ListenerBrain
         active=ListenerAct.Silence;
     }
 }
+
+internal static class ListenerReaction
+{
+    internal static ListenerResponse Read(float start,float current,float startDot,float dot,ListenerTuning t)
+    {
+        if(current<start-t.approachDistance)return ListenerResponse.Approach;
+        if(current>start+t.approachDistance)return ListenerResponse.Retreat;
+        if(dot>=t.reactionDot && dot-startDot>.24f)return ListenerResponse.Turn;
+        return ListenerResponse.None;
+    }
+}

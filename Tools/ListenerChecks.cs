@@ -42,5 +42,6 @@ static class ListenerChecks
         check(protectedChannel.unusual && !protectedChannel.staticNoise,"programme exclusion");
         var far=new ListenerFrame();rx.Read(ref far,.2f,true,.7f,93,0,false,false,false,t);
         check(!far.listening && !far.staticNoise,"unattended radio");
+        check(ListenerReaction.Read(4,3,0,.9f,t)==ListenerResponse.Approach && ListenerReaction.Read(4,5,0,.1f,t)==ListenerResponse.Retreat && ListenerReaction.Read(4,4,-1,.97f,t)==ListenerResponse.Turn,"response window");
     }
 }

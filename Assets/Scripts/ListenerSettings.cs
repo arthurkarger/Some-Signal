@@ -102,3 +102,11 @@ public sealed partial class ListenerTuning
     [Range(.01f,.22f)] public float soundLevel=.125f;
     [Range(.02f,.32f)] public float dim=.16f;
 }
+
+public sealed partial class ListenerTuning
+{
+    [Min(.1f)] public float approachDistance=.65f;
+    [Range(.25f,.98f)] public float reactionDot=.89f;
+    [Range(1,3)] public int mobileBudget=3,desktopBudget=3;
+    [Min(1)] public float acknowledgeSeconds=3.5f;
+}
