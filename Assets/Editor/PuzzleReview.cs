@@ -94,7 +94,11 @@ static class PuzzleReview
                 {
                     var safe=new Rect(0,0,w,h);
                     var handle=house.entry.handle;
-                    var entryView=new Vector3(.02f,1.64f,1.3f);
+                    var player=Object.FindFirstObjectByType<CorridorWalk>();
+                    Check(player && player.view,"entry player view");
+                    // Use the actual spawn eye, inside the player capsule, rather than
+                    // casting from behind the capsule into the player's own collider.
+                    var entryView=player.view.position;
                     cam.transform.SetPositionAndRotation(entryView,Quaternion.LookRotation(handle.bounds.center-entryView));
                     Check(CorridorWalk.Project(cam,handle,false,false,safe,h,mobile,out var entryRect,out _,true),
                         "entry bolt reachability");
