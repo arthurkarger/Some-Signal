@@ -62,6 +62,19 @@ public sealed class ReceiverSound : MonoBehaviour
         }
     }
 
+    // This supplement can only reach the existing interference layer between programmes.
+    float listenerFlutter;
+    internal bool ProtectProgramme
+    {
+        get
+        {
+            if(Campaign==null || !radio.Powered)return false;
+            int slot=Campaign.Receiving;
+            return slot>=0 && Campaign.Station(slot).kind!=FmBand.Kind.Common;
+        }
+    }
+    internal void Interference(float envelope) => listenerFlutter=Mathf.Clamp(envelope,0,.25f);
+
     BathroomWhisperTransmission whisper;
     Voice[] programs;
     Voice staticVoice, beat;
@@ -323,6 +336,8 @@ public sealed class ReceiverSound : MonoBehaviour
         }
         FmBand.Noise(best,out float white,out float interference);
         staticVoice.Mix(amplitude*white,Mathf.Lerp(520,6100,pass),fade);
+        if(Campaign.Receiving<0 && active && dt>0)
+            interference+=listenerFlutter;
         beat.Mix(amplitude*interference,Mathf.Lerp(450,3100,pass),fade);
         running|=staticVoice.Audible || beat.Audible;
     }

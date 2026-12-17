@@ -89,3 +89,10 @@ public sealed partial class ListenerTuning
     [Min(1)] public float relocateEvery=7;
     [Range(.05f,1)] public float minAperture=.36f;
 }
+
+public sealed partial class ListenerTuning
+{
+    [Range(.01f,.35f)] public float audibleVolume=.08f;
+    [Min(.25f)] public float tuneDwell=1.1f;
+    [Range(.01f,.25f)] public float interference=.11f;
+}

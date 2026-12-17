@@ -35,5 +35,12 @@ static class ListenerChecks
         b.Started(ListenerAct.Receiver,-1);check(b.Choose(f,-1,3)==0,"exclusive");
         b.Finish(f,ListenerResponse.Interrupt);check(b.Plan.interrupted==1 && b.Choose(f,-1,3)==0,"recovery");
         data.quiet=0;b.Plan.last=ListenerAct.Knock;check(b.Choose(f,(1<<1)|(1<<5),3)==0,"repeat and cooldown");
+        var rx=new ListenerRadio();
+        for(int i=0;i<300;i++){var sample=new ListenerFrame();rx.Read(ref sample,.2f,true,.7f,94.2f,0,false,true,true,t);other.Profile(sample,.2f);other.Feel(sample,.2f);}
+        check(other.Mood.irritation>.3f && other.profile.staticTime>59,"sustained real listening");
+        var protectedChannel=new ListenerFrame();rx.Read(ref protectedChannel,.2f,true,.7f,93,1,true,true,true,t);
+        check(protectedChannel.unusual && !protectedChannel.staticNoise,"programme exclusion");
+        var far=new ListenerFrame();rx.Read(ref far,.2f,true,.7f,93,0,false,false,false,t);
+        check(!far.listening && !far.staticNoise,"unattended radio");
     }
 }
