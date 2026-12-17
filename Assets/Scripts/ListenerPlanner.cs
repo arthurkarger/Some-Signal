@@ -97,6 +97,8 @@ internal sealed partial class ListenerBrain
     {
         active=kind;
         stage=ListenerPlan.Manifest;
+        // If the game exits during an effect, allow a quiet restart without replaying it.
+        Plan.decision=data.clock+Rule(kind).duration+t.reactionWindow+t.recovery;
         Plan.previous=Plan.last;Plan.last=kind;Plan.lastAnchor=anchor;
         Plan.availableAt[(int)kind]=data.clock+Rule(kind).cooldown;
     }
@@ -117,6 +119,7 @@ internal sealed partial class ListenerBrain
         data.pressure=Unit(data.pressure+(cancelled?.08f:.18f+.09f*Rule(active).cost+.15f*profile.cautious));
         data.quiet=t.recovery*(cancelled?.52f:.64f+.75f*Traits.patience+.48f*Random01()+data.pressure*.42f);
         Plan.expires=Plan.committed=0;
+        Plan.decision=data.clock+t.decideEvery;
         stage=ListenerPlan.Recover;
         active=ListenerAct.Silence;
     }

@@ -45,9 +45,7 @@ public sealed partial class RadioCampaign
             try
             {
                 var data=JsonUtility.FromJson<ListenerRecord>(payload);
-                if(data!=null && data.campaign==Seed && data.version==1 &&
-                    data.phase>=ListenerPhase.Quiet && data.phase<=ListenerPhase.Observing &&
-                    data.elapsed>=0 && data.elapsed<86400) Listener=data;
+                if(data!=null && data.SoundData(Seed)) Listener=data;
             }
             catch(Exception e) when (!(e is OutOfMemoryException)) { /* Only the optional block is unreadable. */ }
         }

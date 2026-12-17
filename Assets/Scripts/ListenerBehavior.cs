@@ -34,6 +34,9 @@ internal sealed partial class ListenerBrain
         t=tuning;
         profile=data.profile??(data.profile=new ListenerProfile());
         Initialize();
+        if(data.history==null)data.history=new ListenerHistory();
+        if(data.progress==null)data.progress=new ListenerProgress();
+        data.initialized=true;
     }
     partial void Initialize();
     static float Unit(float x)=>ListenerEvidence.Saturate(x);

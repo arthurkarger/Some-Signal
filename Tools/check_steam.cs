@@ -145,7 +145,9 @@ static class SteamChecks
         OpenDoor(g);
         Check(!g.HasWhisper && !g.RevealWhisper(),"no complete take");
         var old=g.Data;old.steam=null;
+        old.listener=JsonUtility.ToJson(new ListenerRecord{campaign=old.seed,phase=ListenerPhase.Observing});
         var migrated=Game.Restore(band,old);
+        Check(migrated.Listener==null,"forged premature activation");
         Check(migrated.Seed==g.Seed && migrated.BathOpen && migrated.OfficeOpen &&
               migrated.WhisperMHz==g.WhisperMHz && migrated.Picture==g.Picture,"v2 save");
         var v1=new Game.Snapshot{seed=old.seed,version=1,stations=Array.FindAll(old.stations,
@@ -224,7 +226,21 @@ static class SteamChecks
             store.Save(g);g=store.Open(band);
             Check(g.Listener.Advance(4,tuning) && g.Listener.phase==ListenerPhase.Anomaly,"once");
             Check(g.Listener.Advance(7,tuning) && !g.Listener.Advance(100,tuning),"idempotent");
-            var ancient=g.Data;ancient.listener=null;
+            var listener=new ListenerBrain(g.Listener,tuning);
+            listener.Profile(new ListenerFrame{room=ListenerRoom.Hall,confidence=.9f},.25f);
+            listener.Remember(new ListenerFrame{room=ListenerRoom.Hall,confidence=.8f},.2f,ListenerAct.Steps,ListenerResponse.Turn);
+            store.Save(g);g=store.Open(band);
+            Check(g.Listener.initialized && g.Listener.history.memories[0].action==ListenerAct.Steps &&
+                g.Listener.profile.visits[1]==1 && g.Listener.traits.radio==listener.Traits.radio,"active memory disk roundtrip");
+            var ancient=g.Data;ancient.listener="{broken";
+            var recovered=Game.Restore(band,ancient);
+            Check(recovered.Complete && recovered.Listener!=null && recovered.Seed==seed && recovered.WhisperMHz==f &&
+                recovered.Combination==v.Code && recovered.Progress==Game.Step.Unlocked,"isolated memory corruption");
+            var damaged=JsonUtility.FromJson<ListenerRecord>(g.Data.listener);
+            damaged.history.response=new float[1];
+            ancient.listener=JsonUtility.ToJson(damaged);
+            Check(!Game.Restore(band,ancient).Listener.initialized,"reject damaged vectors");
+            ancient.listener=null;
             Check(Game.Restore(band,ancient).Listener.phase==ListenerPhase.Observing,"legacy completion");
             store.Save(g);g=store.Open(band);
             Check(g.Complete && g.Press(1)==Result.Ignored && g.Errors==4 && g.Seed==seed,"single completion");
