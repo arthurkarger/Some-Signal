@@ -93,6 +93,10 @@ static class PuzzleReview
                 try
                 {
                     var safe=new Rect(0,0,w,h);
+                    // Each resolution starts from the same clean campaign, not the
+                    // dropped frames and open/closed doors left by the previous replay.
+                    house.Restore(fresh);
+                    Physics.SyncTransforms();
                     var handle=house.entry.handle;
                     var player=Object.FindFirstObjectByType<CorridorWalk>();
                     Check(player && player.view,"entry player view");
@@ -100,8 +104,16 @@ static class PuzzleReview
                     // casting from behind the capsule into the player's own collider.
                     var entryView=player.view.position;
                     cam.transform.SetPositionAndRotation(entryView,Quaternion.LookRotation(handle.bounds.center-entryView));
-                    Check(CorridorWalk.Project(cam,handle,false,false,safe,h,mobile,out var entryRect,out _,true),
-                        "entry bolt reachability");
+                    var entryOk=CorridorWalk.Project(cam,handle,false,false,safe,h,mobile,out var entryRect,out _,true);
+                    if(!entryOk)
+                    {
+                        var delta=handle.bounds.center-entryView;
+                        var screen=cam.WorldToScreenPoint(handle.bounds.center);
+                        bool found=Physics.Raycast(entryView,delta,out var obstruction,HousePuzzle.Reach,
+                            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide);
+                        Debug.LogError($"Entry projection {w}x{h}: eye={entryView}, target={handle.bounds.center}, distance={delta.magnitude}, screen={screen}, hit={(found?obstruction.collider.name:"none")}");
+                    }
+                    Check(entryOk,"entry bolt reachability");
                     if(mobile)Check(CorridorWalk.TouchHit(entryRect,new Vector2(entryRect.center.x,h-entryRect.center.y),h,h),
                         "entry touch target");
                     void Use(BoxCollider box,Vector3 eye,bool door=false)
