@@ -100,7 +100,7 @@ internal sealed partial class ListenerBrain
         {
             if(p.tries++>0) p.attemptGap=data.clock-p.lastAttempt;
             p.lastAttempt=data.clock;
-            if(f.cue==ListenerCue.PuzzleMiss){Failures+=1;p.errors++;}
+            if(f.cue==ListenerCue.PuzzleMiss){Failures=Math.Min(4,Failures+1);p.errors++;}
         }
         if(f.cue==ListenerCue.PuzzleSolved) {p.puzzleTime=effort;effort=Delay=0;}
         if(f.listening || f.investigating)c=Math.Max(.7f,c);

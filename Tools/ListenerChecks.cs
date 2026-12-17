@@ -22,5 +22,11 @@ static class ListenerChecks
         for(int i=0;i<12;i++)b.Remember(f,.3f,ListenerAct.Knock,ListenerResponse.Ignore);
         check(b.Memory.response[1]<.1f && b.recent.Length==16,"contradiction");
         b.Recall(2500);check(b.Memory.evidence[1]<.05f,"decay");
+        f.cue=ListenerCue.PuzzleMiss;f.turn=0;
+        b.Profile(f,.25f);b.Feel(f,.25f);check(!b.Mood.irritated,"single error");
+        for(int i=0;i<200;i++){b.Profile(f,.25f);b.Feel(f,.25f);}
+        check(b.Mood.irritation>.3f && b.Mood.hostility<=t.hostilityLimit,"repeated errors");
+        var other=new ListenerBrain(new ListenerRecord{campaign="test",phase=ListenerPhase.Observing},t);
+        check(b.Traits.radio==other.Traits.radio,"stable disposition");
     }
 }
