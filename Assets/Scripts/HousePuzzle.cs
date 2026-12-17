@@ -21,6 +21,7 @@ public sealed class HousePuzzle : MonoBehaviour
     public GameObject spiritModel;
     PeripheralSpirit spirit;
     internal PeripheralSpirit Spirit => spirit;
+    internal ListenerPerception Ear {get;set;}
 
     void LateUpdate()
     {
@@ -98,6 +99,7 @@ public sealed class HousePuzzle : MonoBehaviour
             var door=target==office.knob?office:bath;
             if (!door.Interact(ray)) return false;
             game.RecordDoors(office.OpenTarget,bath.OpenTarget);
+            Ear?.Emit(ListenerCue.Door,target.bounds.center,.84f,.75f,80,2800);
         }
         else
         {

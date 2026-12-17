@@ -279,6 +279,7 @@ public sealed class CorridorWalk : MonoBehaviour
         stepSource.panStereo = motion.RightFoot ? .065f : -.065f;
         stepSource.volume = Mathf.Lerp(.32f, .75f, motion.Pace) * Random.Range(.94f, 1f);
         stepSource.Play();
+        if(puzzle) puzzle.Ear?.Emit(ListenerCue.Step,transform.position+Vector3.up*.13f,stepSource.volume,.46f,60,1400);
     }
 
 #if UNITY_EDITOR

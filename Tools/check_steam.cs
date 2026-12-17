@@ -239,6 +239,8 @@ static class SteamChecks
         band=Array.ConvertAll(JsonUtility.FromJson<Catalog>(json).stations,r=>new FmBand.Station{
             id=r.id,condition=r.condition,halfWidth=r.halfWidth,tolerance=r.tolerance,kind=r.kind,gain=r.gain});
         string dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+        Check(ListenerEvidence.Heard(1,5,4,false,0,800)==0 && ListenerEvidence.Heard(1,2,8,true,0,5000)<.2f,"occlusion");
+        Check(ListenerEvidence.View(false,0,1,.12f)==ListenerSight.Hidden && ListenerEvidence.View(true,.4f,1,.12f)==ListenerSight.Peripheral,"visibility");
         try { Climate();Campaigns(dir);Console.WriteLine("PASS: "+tests+" checks"); }
         finally { if(Directory.Exists(dir)) Directory.Delete(dir,true); }
     }

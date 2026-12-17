@@ -88,6 +88,7 @@ public sealed class BathroomPuzzleController : MonoBehaviour
         if(wall) Destroy(wall);
     }
 
+    internal bool Flowing => climate.Running;
     bool Inside => ParanormalAudio.InsideBathroom(view.transform.position);
     internal BoxCollider Target(out Ray ray)
     {
@@ -110,6 +111,7 @@ public sealed class BathroomPuzzleController : MonoBehaviour
             pressed=-1;
             climate.Toggle();
             sound.Turn(climate.Running);
+            if(game==house.sound.Campaign) house.Ear?.Emit(ListenerCue.Shower,tap.bounds.center,.88f,.75f,80,4900);
         }
         else
         {
