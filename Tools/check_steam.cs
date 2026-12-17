@@ -212,6 +212,9 @@ static class SteamChecks
                     g.Progress==Game.Step.Unlocked && g.Combination==v.Code,"failure reload");
             }
             Check(g.Listener==null,"no profile before completion");
+            g.Sample(g.BallerinaHundredKHz/10f,true,25);
+            Check(g.Receiving>=0 && g.Station(g.Receiving).id==Game.BallerinaStation &&
+                !g.CryTuned(true) && g.Cry==null,"music before tile solution gives no puzzle credit");
             var mock=Game.Restore(band,g.Data);
             mock.IsolateRehearsal();mock.LoadWhisper();
             foreach(int digit in v.tiles) mock.Press(digit);

@@ -104,8 +104,9 @@ public sealed partial class RadioCampaign
 
     readonly FmBand.Station[] catalog;
     readonly Assignment[] channels;
+    readonly int ballerinaIndex;
     public string Seed { get; }
-    public int Count => channels.Length+(Cry!=null && Cry.Revealed?2:whisperReady && Revealed?1:0);
+    public int Count => channels.Length+(whisperReady && Revealed?1:0);
     public int Receiving { get; private set; }=-1;
     public int Locked { get; private set; }=-1;
     public float Strength { get; private set; }
@@ -118,6 +119,7 @@ public sealed partial class RadioCampaign
     {
         this.catalog=catalog;
         this.channels=channels;
+        ballerinaIndex=Array.FindIndex(channels,row=>row.id==BallerinaStation);
         Seed=seed;
         this.clue=new Clue{picture=clue.picture,step=clue.step,officeOpen=clue.officeOpen,bathOpen=clue.bathOpen,breathHeard=clue.breathHeard,stepsHeard=clue.stepsHeard,spiritSightings=clue.confirmedSpiritSightings?Math.Max(0,Math.Min(5,clue.spiritSightings)):0,confirmedSpiritSightings=true};
     }
@@ -192,14 +194,13 @@ public sealed partial class RadioCampaign
     internal Snapshot Data => new Snapshot{version=Version,seed=Seed,stations=channels,clue=clue,steam=steam,cry=Cry,
         listener=Listener==null?null:UnityEngine.JsonUtility.ToJson(Listener)};
     internal void Saved() => Dirty=false;
-    Assignment Row(int i) => i==channels.Length+1?Cry.channel:i==channels.Length?steam.channel:channels[i];
+    Assignment Row(int i) => i==channels.Length?steam.channel:channels[i];
     public float Center(int i) => Row(i).hundredKHz/10f;
     public double Exposure(int i) => Row(i).exposureSeconds;
-    public FmBand.Station Station(int i) => i==channels.Length+1?CryStation:i==channels.Length?WhisperStation:catalog[i];
+    public FmBand.Station Station(int i) => i==channels.Length?WhisperStation:catalog[i];
 
     public bool Available(int i)
     {
-        if(i==channels.Length+1)return Cry!=null && Cry.Revealed;
         if(i==channels.Length) return whisperReady && Revealed;
         string key=catalog[i].condition;
         if (catalog[i].id==BallerinaStation || key==BathroomCondition)

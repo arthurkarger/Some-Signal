@@ -5,24 +5,16 @@ using Game=RadioCampaign;
 static class CryChecks
 {
     static readonly HashSet<int> centers=new HashSet<int>();
-    static float minGap=999;
     internal static void Seed(Game a,Game b,Action<bool,string> ok)
     {
-        int channel=a.PickCry();
+        int channel=a.BallerinaHundredKHz;
         centers.Add(channel);
         float f=channel/10f;
-        ok(a.Cry==null && channel==b.PickCry() && channel>=878 && channel<=1077,"door channel seed and bounds");
-        for(int i=0;i<a.Count;i++)
-        {
-            float gap=Math.Abs(f-a.Center(i))-a.Station(i).halfWidth-.3f;
-            minGap=Math.Min(gap,minGap);
-            ok(gap>.0999f,"door versus base / reserved stations");
-        }
-        float delta=Math.Abs(f-a.WhisperMHz)-.7f;
-        minGap=Math.Min(minGap,delta);
-        ok(delta>.0999f,"door versus steam");
+        ok(a.Cry==null && channel==b.BallerinaHundredKHz,"ballerina independent of catalog order");
+        ok(a.Data.stations.Length==a.Count && Array.Exists(a.Data.stations,
+            row=>row.id==Game.BallerinaStation && row.hundredKHz==channel),"existing music frequency");
         a.Sample(f,true,22);
-        ok(!a.InCry && a.Receiving<0,"unavailable before tiles");
+        ok(!a.InCry && a.Receiving<0,"locked before bathroom unlock");
     }
 
     internal static void Completed(Game g,RadioCampaignStore store,FmBand.Station[] band,Action<bool,string> ok)
@@ -31,7 +23,10 @@ static class CryChecks
         string seed=g.Seed;
         var cfg=new CryTiming();
         ok(g.Cry.stage==CryStage.BathroomCompleted && g.Cry.Reserved && g.OwnsListener(g),"simultaneous reservation");
-        g.Sample(f,true,25);ok(!g.InCry,"no lock during wall");
+        int music=Array.FindIndex(band,s=>s.id==Game.BallerinaStation);
+        ok(f==g.Center(music),"mirror uses the campaign music frequency");
+        g.Sample(f,true,25);
+        ok(!g.InCry && g.Receiving==music && !g.CryTuned(true),"music without exposure during wall");
         var old=g.Data;old.cry=null;
         var restored=Game.Restore(band,old);
         ok(restored.Complete && restored.Cry.MHz==f && restored.Cry.stage==CryStage.BathroomCompleted &&
@@ -55,13 +50,30 @@ static class CryChecks
         ok(q.Ink==1,"reheated glass");
         q.Tick(.1,false,false,.01f,0,0);
         ok(q.Ink==0 && q.data.Revealed,"evaporation keeps channel");
+        ok(g.Count==band.Length+1,"only bathroom transmission extends the FM catalog");
+        var legacy=g.Data;
+        int oldCenter=878;
+        while(Array.Exists(legacy.stations,row=>Math.Abs(row.hundredKHz-oldCenter)<10) ||
+            Math.Abs(legacy.steam.channel.hundredKHz-oldCenter)<8)oldCenter++;
+        legacy.cry=new CrySave{stage=CryStage.AwaitingTuning,
+            channel=new Game.Assignment{id=Game.CryId,hundredKHz=oldCenter,exposureSeconds=8}};
+        var migrated=Game.Restore(band,legacy);
+        ok(migrated.Dirty && migrated.Cry.MHz==f && migrated.Cry.stage==CryStage.AwaitingTuning &&
+            migrated.Cry.channel.exposureSeconds==8 && migrated.WhisperMHz==g.WhisperMHz,"migrate separate frequency");
+        migrated.Sample(oldCenter/10f,true,21);
+        ok(!migrated.CryTuned(true) && migrated.Receiving<0,"retired frequency no longer broadcasts");
         g.Sample(f+.15f,true,21);
         ok(g.InCry && !g.CryTuned(true),"partial tuning");
         g.Sample(f,true,.01f);
-        ok(g.CryTuned(true) && !g.CryTuned(false) && g.Station(g.Receiving).id==Game.CryId &&
+        ok(g.CryTuned(true) && !g.CryTuned(false) && g.Receiving==music && g.Station(g.Receiving).id==Game.BallerinaStation &&
             Math.Abs(g.Center(g.Receiving)-f)<.0001f,"exact station and display");
         q.Tick(19.9,g.CryTuned(true),false,0,0,0);
         ok(q.Stage==CryStage.Exposure && q.Wail>.95f && !q.data.Physical,"no early trail");
+        g.Sample(g.WhisperMHz,true,.1f);
+        q.Tick(.1,g.CryTuned(true),false,0,0,0);
+        g.Sample(f,true,.2f);
+        q.Tick(.2,g.CryTuned(true),false,0,0,0);
+        ok(q.Exposure==.2f && !q.data.Physical,"retuning restarts the full twenty seconds");
         store.Save(g);g=store.Open(band);
         q=new CrySequence(g.Cry,cfg);
         ok(q.Stage==CryStage.AwaitingTuning && q.Exposure==0,"load is not listening");
@@ -86,6 +98,8 @@ static class CryChecks
         store.Save(g);g=store.Open(band);
         ok(g.Seed==seed && g.Complete && g.Cry.MHz==f && g.Cry.stage==CryStage.Completed && g.Cry.pool==1 &&
             g.OwnsListener(g) && g.Heard && g.Progress==Game.Step.Unlocked,"persistent reply");
+        g.Sample(f,true,22);
+        ok(g.Receiving==music && !g.InCry && !g.CryTuned(true),"music continues without replay after completion");
         var damaged=g.Data;damaged.cry.channel.hundredKHz=damaged.steam.channel.hundredKHz;
         var repaired=Game.Restore(band,damaged);
         ok(repaired.Cry.MHz==f && repaired.Cry.stage==CryStage.Completed,"recover bad frequency without repeats");
@@ -137,6 +151,6 @@ static class CryChecks
         for(int i=0;i<100000;i++)q.Tick(.016,false,false,0,0,0);
         sw.Stop();
         long allocated=GC.GetAllocatedBytesForCurrentThread()-bytes;
-        Console.WriteLine($"Door: {centers.Count} centers, min gap {minGap:F4} MHz. 100000 corridor ticks {sw.Elapsed.TotalMilliseconds:F2} ms, {allocated} B (Mono core).");
+        Console.WriteLine($"Door: {centers.Count} ballerina centers. 100000 corridor ticks {sw.Elapsed.TotalMilliseconds:F2} ms, {allocated} B (Mono core).");
     }
 }

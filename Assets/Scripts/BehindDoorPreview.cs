@@ -15,7 +15,7 @@ public sealed partial class BehindDoorDirector
         testVoltage=-1;
         testTuned=stage==CryStage.Exposure;
         preview=new CrySequence(new CrySave{stage=stage,elapsed=seconds,
-            channel=new RadioCampaign.Assignment{id=RadioCampaign.CryId,hundredKHz=campaign.PickCry()}},settings.timing);
+            channel=new RadioCampaign.Assignment{id=RadioCampaign.CryId,hundredKHz=campaign.BallerinaHundredKHz}},settings.timing);
         Enter(preview);
     }
     void ReturnToStory()

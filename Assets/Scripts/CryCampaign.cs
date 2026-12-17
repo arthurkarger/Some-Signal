@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 public enum CryStage { Locked, BathroomCompleted, Wall, AwaitingTuning, Exposure, Corridor, DoorFound, Reply, Completed }
@@ -116,48 +115,34 @@ public sealed class CrySequence
 
 public sealed partial class RadioCampaign
 {
+    // Legacy save identifier only. The broadcast itself belongs to the music station.
     public const string CryId="BehindTheDoor";
-    static readonly FmBand.Station CryStation=new FmBand.Station{
-        id=CryId,kind=FmBand.Kind.Narrative,tolerance=.065f,halfWidth=.3f,gain=1};
+    internal int BallerinaHundredKHz => ballerinaIndex>=0 ? channels[ballerinaIndex].hundredKHz :
+        throw new System.IO.InvalidDataException("Missing ballerina station for the door sequence");
     internal CrySave Cry {get;private set;}
     internal bool OwnsCry(RadioCampaign active) => !rehearsal && ReferenceEquals(this,active) &&
         Complete && Heard && Revealed && Progress==Step.Unlocked && Cry!=null;
-    public bool InCry => Receiving==channels.Length+1;
+    public bool InCry => Cry!=null && Cry.Revealed && Cry.Reserved &&
+        Receiving>=0 && Receiving==ballerinaIndex;
     internal void MarkCry() { if(!rehearsal && Cry!=null)Dirty=true; }
     internal bool CryTuned(bool audible) => audible && InCry && Strength>=.99999f;
 
-    bool FitsCry(int center)
-    {
-        int r=Radius(CryStation);
-        if(center<First+r || center>Last-r || Math.Abs(center-steam.channel.hundredKHz)<r+Radius(WhisperStation)+Guard)
-            return false;
-        for(int i=0;i<channels.Length;i++)
-            if(Math.Abs(center-channels[i].hundredKHz)<r+Radius(catalog[i])+Guard)return false;
-        return true;
-    }
-    internal int PickCry()
-    {
-        var choices=new List<int>();
-        for(int f=First;f<=Last;f++)if(FitsCry(f))choices.Add(f);
-        if(choices.Count==0)throw new System.IO.InvalidDataException("No reserved room for door transmission");
-        var rng=new Sequence(Guid.ParseExact(Seed,"N"),0x637279646f6f72UL);
-        return choices[rng.Next(choices.Count)];
-    }
     void RestoreCry(CrySave saved)
     {
         if(rehearsal || !Complete || !Revealed || !Heard || Progress!=Step.Unlocked)return;
-        bool assigned=saved?.channel!=null && saved.channel.id==CryId && FitsCry(saved.channel.hundredKHz);
+        int center=BallerinaHundredKHz;
+        bool assigned=saved?.channel!=null && saved.channel.id==CryId;
         bool valid=saved!=null && saved.version==1 && saved.stage>=CryStage.BathroomCompleted && saved.stage<=CryStage.Completed;
         var stage=valid?saved.stage:CryStage.BathroomCompleted;
         // A player reload is not continuous tuning. A consumed handle line is never replayed.
         if(stage==CryStage.Exposure)stage=CryStage.AwaitingTuning;
         if(stage==CryStage.Reply)stage=CryStage.Completed;
         Cry=new CrySave{stage=stage,channel=new Assignment{id=CryId,
-            hundredKHz=assigned?saved.channel.hundredKHz:PickCry(),
+            hundredKHz=center,
             exposureSeconds=assigned && saved.channel.exposureSeconds>=0 && saved.channel.exposureSeconds<double.PositiveInfinity?
                 saved.channel.exposureSeconds:0},
             elapsed=stage==CryStage.Wall && saved.elapsed>=0 && saved.elapsed<86400?saved.elapsed:0,
             pool=stage>=CryStage.Corridor && saved.pool>=0 && saved.pool<=1?saved.pool:0};
-        Dirty|=!valid || !assigned || saved.stage!=stage;
+        Dirty|=!valid || !assigned || saved.channel.hundredKHz!=center || saved.stage!=stage;
     }
 }
