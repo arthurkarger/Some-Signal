@@ -9,14 +9,14 @@ internal sealed class BathroomReflectionController
     internal const int BodyLayer=24, GlassLayer=25, MistLayer=23;
     readonly Camera player;
     readonly Renderer glass;
-    readonly Transform avatar;
+    readonly Transform avatar,head;
     readonly Material material;
     readonly Plane[] planes=new Plane[6];
     readonly UniversalRenderPipeline.SingleCameraRequest request=new UniversalRenderPipeline.SingleCameraRequest();
     Camera mirror;
     RenderTexture target;
     Vector3 position;
-    float yaw,previousPower,previousDoor,lastCapture;
+    float yaw,headPitch,previousPower,previousDoor,lastCapture;
     bool absent,valid;
     const float Z=3.501f;
     static readonly int Capture=Shader.PropertyToID("_BathCapture");
@@ -27,6 +27,7 @@ internal sealed class BathroomReflectionController
     {
         this.player=player;
         this.avatar=avatar;
+        head=avatar.Find("Gaze");
         this.glass=glass;
         material=glass.material;
         player.cullingMask &= ~(1<<BodyLayer);
@@ -63,6 +64,7 @@ internal sealed class BathroomReflectionController
         material.SetFloat("_Written",time);
         var eye=new Vector3(tr.position.x,tr.position.y,Z-distance);
         float facing=tr.eulerAngles.y;
+        float pitch=Mathf.Clamp(.55f*Mathf.DeltaAngle(0,tr.eulerAngles.x),-17,15);
         int width=Mathf.Clamp(player.pixelHeight/2,256,Application.isMobilePlatform?512:768);
         int height=Mathf.RoundToInt(width*.79f/.695f);
         bool resized=!target || target.width!=width || !target.IsCreated();
@@ -70,7 +72,8 @@ internal sealed class BathroomReflectionController
         if(valid && !switched && !resized && Mathf.Abs(door-previousDoor)<.001f)
         {
             float age=Time.unscaledTime-lastCapture;
-            if(!changing && Mathf.Abs(power-previousPower)<.003f && (position-eye).sqrMagnitude<.000001f && Mathf.Abs(Mathf.DeltaAngle(facing,yaw))<.12f) return;
+            if(!changing && Mathf.Abs(power-previousPower)<.003f && (position-eye).sqrMagnitude<.000001f && Mathf.Abs(Mathf.DeltaAngle(facing,yaw))<.12f &&
+               Mathf.Abs(pitch-headPitch)<.12f) return;
             if(age<(Application.isMobilePlatform?.049f:.032f)) return;
         }
         if(!mirror)
@@ -97,8 +100,16 @@ internal sealed class BathroomReflectionController
             request.destination=target;
         }
 
-        avatar.SetPositionAndRotation(new Vector3(tr.position.x,tr.position.y-1.66f,tr.position.z),
-            Quaternion.Euler(0,facing,0));
+        // The mesh origin is between the boots. Align its optical centre
+        // with the live eye, including small changes in head inclination.
+        var heading=Quaternion.Euler(0,facing,0);
+        Vector3 eyeOffset=new Vector3(0,1.675f,.132f);
+        if(head)
+        {
+            head.localRotation=Quaternion.Euler(pitch,0,0);
+            eyeOffset=head.localPosition+head.localRotation*(eyeOffset-head.localPosition);
+        }
+        avatar.SetPositionAndRotation(tr.position-heading*eyeOffset,heading);
         mirror.transform.SetPositionAndRotation(eye,Quaternion.identity);
         mirror.nearClipPlane=distance;
         mirror.farClipPlane=distance+9;
@@ -117,7 +128,7 @@ internal sealed class BathroomReflectionController
         target.GenerateMips();
         material.SetTexture("_Window",target);
         material.SetFloat("_Captured",1);
-        position=eye; yaw=facing; previousDoor=door; previousPower=power; absent=hidden;
+        position=eye; yaw=facing; headPitch=pitch; previousDoor=door; previousPower=power; absent=hidden;
         valid=true; lastCapture=Time.unscaledTime; Captures++;
     }
 

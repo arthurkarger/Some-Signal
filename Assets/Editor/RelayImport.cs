@@ -5,7 +5,7 @@ using UnityEngine;
 // Synchronous import rules also apply to clean GameCI checkouts with no Library cache.
 sealed class RelayImport : AssetPostprocessor
 {
-    public override uint GetVersion() => 5;
+    public override uint GetVersion() => 6;
 
     void OnPreprocessAudio()
     {
@@ -43,17 +43,23 @@ sealed class RelayImport : AssetPostprocessor
         bool lut = assetPath.EndsWith("SplitSum.png");
         bool baked = !probe && assetPath.StartsWith("Assets/Art/Lighting/", StringComparison.Ordinal);
         bool packed = assetPath.EndsWith("_Surface.png");
+        bool groom = assetPath.EndsWith("/Protagonist/Groom.png", StringComparison.Ordinal);
+        if (groom)
+        {
+            t.mipMapsPreserveCoverage = true;
+            t.alphaTestReferenceValue = .34f;
+        }
         t.textureType = TextureImporterType.Default;
         t.sRGBTexture = !probe && !baked && !packed;
-        t.alphaSource = packed || directional || direct ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
-        t.alphaIsTransparency = false;
+        t.alphaSource = groom || packed || directional || direct ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+        t.alphaIsTransparency = groom;
         t.isReadable = false;
         t.mipmapEnabled = !lut;
         t.wrapMode = baked || probe ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         t.filterMode = FilterMode.Trilinear;
         t.anisoLevel = probe ? 1 : baked ? 4 : 8;
         t.maxTextureSize = baked || assetPath.EndsWith("Boards_Base.jpg") ? 4096 : 2048;
-        if (baked || assetPath.EndsWith("/Entry_Surface.png") || assetPath.EndsWith("/Spray_Surface.png"))
+        if (baked || assetPath.Contains("/Protagonist/") || assetPath.EndsWith("/Entry_Surface.png") || assetPath.EndsWith("/Spray_Surface.png"))
         {
             // Preserve linear data and the independent fourth source on desktop.
             var pc = t.GetPlatformTextureSettings("Standalone");
@@ -77,7 +83,7 @@ sealed class RelayImport : AssetPostprocessor
         a.overridden = true;
         a.maxTextureSize = t.maxTextureSize;
         a.format = lut ? TextureImporterFormat.RGBA32 : probe ? TextureImporterFormat.RGBAHalf :
-            baked || packed || assetPath.Contains("Dial_") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
+            baked || packed || groom || assetPath.Contains("Dial_") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
         t.SetPlatformTextureSettings(a);
     }
 }

@@ -54,7 +54,7 @@ public static partial class CorridorBuilder
         if (!File.Exists(ScenePath) || !File.Exists(MainMenuBuilder.ScenePath) ||
             !File.Exists(Root + "/RelaySpecular.asset") || !File.Exists(Root + "/CampaignBand.asset") ||
             !File.Exists(Root + "/Bath_Ivory.mat") || !File.Exists(Root + "/SilverSteam.mat") ||
-            !File.Exists(Root + "/Nursery_Wallpaper.mat") ||
+            !File.Exists(Root + "/Nursery_Wallpaper.mat") || !File.Exists(Root + "/Player_Skin.mat") ||
             !door || !door.HasProperty("_SprayMap") || !door.GetTexture("_SprayMap") ||
             File.GetLastWriteTimeUtc(ScenePath) < File.GetLastWriteTimeUtc("Assets/Scripts/BehindDoorDirector.cs"))
             Generate();

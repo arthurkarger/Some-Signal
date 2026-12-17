@@ -24,7 +24,7 @@ def verify_parts(label, names):
 
 
 verify_parts('Valve', ('Enamel', 'Cross'))
-verify_parts('Reflection', ('Face', 'Coat', 'Hair', 'Eye', 'Iris'))
+verify_parts('Reflection', ('Face', 'Coat', 'Hair', 'Eye', 'Hands', 'Boots', 'Brass', 'Binding'))
 load('Bath/Bath.fbx')
 deps = bpy.context.evaluated_depsgraph_get()
 wall = bpy.data.objects['Bath_North_Celadon']

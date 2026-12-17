@@ -39,6 +39,7 @@ Shader "Some Signal/Study"
             #pragma vertex Vert
             #pragma multi_compile_instancing
             #pragma fragment Frag
+            #pragma shader_feature_local_fragment _GROOM_CLIP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
 
@@ -106,7 +107,11 @@ Shader "Some Signal/Study"
             float _RelayRoomPower, _RelaySpiritDim;
             half4 Frag(Varyings i) : SV_Target
             {
-                half3 baseColor = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv.xy).rgb*_Tint.rgb;
+                half4 albedo = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv.xy);
+                #if defined(_GROOM_CLIP)
+                    clip(albedo.a-.34h);
+                #endif
+                half3 baseColor = albedo.rgb*_Tint.rgb;
                 half4 surface = SAMPLE_TEXTURE2D(_Surface,sampler_Surface,i.uv.xy);
                 half2 xy = (surface.rg*2-1)*_Strength;
                 half3 n = normalize(i.n*sqrt(saturate(1-dot(xy,xy))) + i.t.xyz*xy.x + cross(i.n,i.t.xyz)*i.t.w*xy.y);

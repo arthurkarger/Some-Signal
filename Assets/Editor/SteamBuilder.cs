@@ -60,9 +60,9 @@ public static partial class CorridorBuilder
         }
         var spindle=new Vector3(2.246f,1.135f,5.54f);
         steam.tap=SteamTarget(steam.transform,"Hot water",spindle+Vector3.back*.068f,new Vector3(.172f,.172f,.095f));
-        steam.valve=SteamModel("Valve",steam.transform,false);
+        steam.valve=SteamValve(steam.transform);
         steam.valve.position=spindle;
-        steam.avatar=SteamModel("Reflection",steam.transform,true);
+        steam.avatar=BuildProtagonist(steam.transform);
         steam.avatar.gameObject.SetActive(false);
     }
 
@@ -76,34 +76,70 @@ public static partial class CorridorBuilder
         return b;
     }
 
-    static Transform SteamModel(string id,Transform parent,bool portrait)
+    static Transform SteamValve(Transform parent)
     {
+        const string id="Valve";
         var pivot=new GameObject(id).transform;
         pivot.SetParent(parent,false);
         var model=Object.Instantiate(Load<GameObject>(Art+"Models/Steam/"+id+".fbx"),pivot,false);
         var parts=model.GetComponentsInChildren<MeshRenderer>();
-        var front=parts.First(r=>r.name.StartsWith(portrait?"Eye":"Enamel"));
-        if((front.bounds.center.z>0)!=portrait) model.transform.Rotate(0,180,0,Space.World);
+        var front=parts.First(r=>r.name.StartsWith("Enamel"));
+        if(front.bounds.center.z>0) model.transform.Rotate(0,180,0,Space.World);
         foreach(var r in parts)
         {
             var source=Load<Material>(Root+"/Bath_"+(r.name=="Cross"?"Brass":"Ivory")+".mat");
             var mat=GetOrCreate("Steam_"+r.name+".mat",()=>new Material(source));
             mat.CopyPropertiesFromMaterial(source);
             mat.SetFloat("_ProbeDiffuse",1);
-            if(portrait)
-            {
-                r.gameObject.layer=24;
-                mat.SetTexture("_BaseMap",null);
-                mat.SetFloat("_Strength",0);
-                mat.SetFloat("_Rough",r.name.StartsWith("Eye")?.22f:.71f);
-                mat.SetColor("_Tint",r.name=="Face"?new Color(.38f,.26f,.21f):
-                    r.name.StartsWith("Eye")?new Color(.34f,.29f,.25f):
-                    r.name=="Coat"?new Color(.067f,.088f,.10f):new Color(.027f,.022f,.019f));
-            }
             r.sharedMaterial=mat;
             r.shadowCastingMode=ShadowCastingMode.Off;
             r.lightProbeUsage=LightProbeUsage.Off;
         }
         return pivot;
+    }
+
+    static Transform BuildProtagonist(Transform parent)
+    {
+        const string maps=Art+"Protagonist/";
+        var root=new GameObject("Reflection").transform;
+        root.SetParent(parent,false);
+        var head=new GameObject("Gaze").transform;
+        head.SetParent(root,false);
+        head.localPosition=new Vector3(0,1.617f,.060f);
+        var model=Object.Instantiate(Load<GameObject>(Art+"Models/Steam/Reflection.fbx"),root,false);
+        var parts=model.GetComponentsInChildren<MeshRenderer>();
+        var eyes=parts.Single(r=>r.name=="Eye");
+        if(eyes.bounds.center.z<0)model.transform.Rotate(0,180,0,Space.World);
+        if(parts.Length!=8 || Mathf.Abs(eyes.bounds.center.y-1.675f)>.015f)
+            throw new System.IO.InvalidDataException("Check protagonist mesh scale and eye line");
+        var source=Load<Material>(Root+"/Bath_Ivory.mat");
+        foreach(var r in parts)
+        {
+            string key=r.name;
+            if(key=="Face" || key=="Hair" || key=="Eye")r.transform.SetParent(head,true);
+            string finish=key=="Hands" || key=="Face"?"Skin":key=="Coat"?"Canvas":key=="Boots"?"Boot":key;
+            var mat=GetOrCreate("Player_"+finish+".mat",()=>new Material(source));
+            mat.CopyPropertiesFromMaterial(source);
+            bool cutout=key=="Hair",packed=finish=="Skin" || finish=="Canvas";
+            bool solid=key=="Brass" || key=="Binding";
+            mat.SetTexture("_BaseMap",solid?null:Load<Texture2D>(maps+(cutout?"Groom.png":finish+"_Base.jpg")));
+            mat.SetTexture("_Surface",packed?Load<Texture2D>(maps+finish+"_Surface.png"):null);
+            mat.SetFloat("_Strength",packed?1:0);
+            mat.SetFloat("_ProbeDiffuse",1);
+            mat.SetFloat("_Metal",key=="Brass"?.78f:0);
+            mat.SetFloat("_Rough",packed?1:key=="Eye"?.21f:cutout?.67f:key=="Brass"?.39f:key=="Boots"?.51f:.76f);
+            mat.SetColor("_Tint",key=="Brass"?new Color(.285f,.159f,.064f):
+                key=="Binding"?new Color(.03f,.023f,.016f):Color.white);
+            mat.SetFloat("_Cull",(float)(cutout?CullMode.Off:CullMode.Back));
+            if(cutout)mat.EnableKeyword("_GROOM_CLIP");
+            else mat.DisableKeyword("_GROOM_CLIP");
+            mat.SetFloat("_Glow",0);
+            r.gameObject.layer=24;
+            r.sharedMaterial=mat;
+            r.shadowCastingMode=ShadowCastingMode.Off;
+            r.lightProbeUsage=LightProbeUsage.Off;
+            r.receiveShadows=false;
+        }
+        return root;
     }
 }

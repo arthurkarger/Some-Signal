@@ -52,6 +52,11 @@ static class PuzzleReview
         var steam=house.steam;
         Check(steam && steam.view && steam.valve && steam.avatar && steam.glass && steam.ceramic &&
             steam.spray && steam.tap && steam.tiles.Length==4,"bathroom setup");
+        var portrait=steam.avatar.GetComponentsInChildren<MeshRenderer>(true);
+        Check(portrait.Length==8 && portrait.All(r=>r.gameObject.layer==24) &&
+            portrait.Single(r=>r.name=="Hair").sharedMaterial.IsKeywordEnabled("_GROOM_CLIP") &&
+            portrait.Single(r=>r.name=="Face").sharedMaterial.GetTexture("_Surface") &&
+            steam.avatar.Find("Gaze"),"protagonist mirror rig");
         Check(steam.ceramic.sharedMaterial.GetTexture("_Faults") &&
             steam.glass.sharedMaterial.GetTexture("_Writing") && steam.glass.sharedMaterial.GetTexture("_Mist") &&
             steam.spray.GetTexture("_Noise"),"steam textures");
