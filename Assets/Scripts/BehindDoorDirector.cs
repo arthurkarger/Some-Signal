@@ -80,8 +80,7 @@ public sealed partial class BehindDoorDirector : MonoBehaviour
     }
     internal bool TryHandle(Ray ray)
     {
-        if(!Accessible || cooldown>0 || !Physics.Raycast(ray,out var hit,HousePuzzle.Reach,
-            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide) || hit.collider!=handle)return false;
+        if(!Accessible || cooldown>0 || !CorridorWalk.InteractionRaycast(ray,HousePuzzle.Reach,QueryTriggerInteraction.Collide,out var hit) || hit.collider!=handle)return false;
         var sequence=Current;
         cooldown=.72f;
         sound.Rattle();
