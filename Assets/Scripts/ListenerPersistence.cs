@@ -35,7 +35,7 @@ public sealed partial class ListenerRecord
         foreach(var e in history.memories)
             if(!Normal(e.confidence) || !Normal(e.importance) || !Normal(e.irritation) || !RoomId(e.room) ||
                 !Valid(e.at,clock) || e.id<0 || e.repeats<0 || e.repeats>999 || !ActionId(e.action) ||
-                e.category<0 || e.category>ListenerCue.Water || e.outcome<0 || e.outcome>ListenerResponse.Interrupt)
+                e.category<0 || e.category>ListenerCue.PuzzleResume || e.outcome<0 || e.outcome>ListenerResponse.Interrupt)
                 return false;
         if(!ActionId(progress.last) || !ActionId(progress.previous) || progress.goal<0 || progress.goal>ListenerGoal.Withdraw ||
             !Valid(progress.expires,clock+86400) || !Valid(progress.committed,clock+86400) ||

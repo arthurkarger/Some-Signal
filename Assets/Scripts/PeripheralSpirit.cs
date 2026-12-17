@@ -247,6 +247,8 @@ internal sealed class PeripheralSpirit
     }
 
     // Same pooled, non-colliding Ouvinte and reflection exclusions as the original encounters.
+    MaterialPropertyBlock pose;
+    float headYaw;
     internal bool Present(Vector3 foot,Vector3 toward)
     {
         if(!root || root.activeSelf || !ListenerSpace.Clear(foot))return false;
@@ -256,6 +258,8 @@ internal sealed class PeripheralSpirit
         ResetTremor();
         root.SetActive(true);
         if(EntersView()) {root.SetActive(false);return false;}
+        if(pose==null)pose=new MaterialPropertyBlock();
+        headYaw=0;
         return true;
     }
 
@@ -265,13 +269,18 @@ internal sealed class PeripheralSpirit
         Vector3 gaze=camera.transform.position-root.transform.position;
         if(gaze.sqrMagnitude<1.5f)return false;
         float yaw=Mathf.Clamp(Vector3.SignedAngle(root.transform.forward,gaze,Vector3.up),-14,14);
-        var rest=Quaternion.Euler(-.85f+Mathf.Sin(seconds*1.57f)*.42f,yaw,
+        var rest=Quaternion.Euler(-.85f+Mathf.Sin(seconds*1.57f)*.42f,yaw*.3f,
             Mathf.Sin(seconds*.91f)*(.6f+strain*1.1f));
         tremorPivot.localRotation=Quaternion.Slerp(tremorPivot.localRotation,rest,1-Mathf.Exp(-4*Time.deltaTime));
+        headYaw=Mathf.Lerp(headYaw,yaw*.7f+1.2f*Mathf.Sin(seconds*.72f),1-Mathf.Exp(-6*Time.deltaTime));
+        var pivot=tremorPivot.TransformPoint(Vector3.up*1.42f);
+        pose.SetVector("_ListenerNeck",new Vector4(pivot.x,pivot.y,pivot.z,headYaw*Mathf.Deg2Rad));
+        foreach(var mesh in meshes)if(mesh)mesh.SetPropertyBlock(pose);
         return true;
     }
     internal void Retire()
     {
+        if(pose!=null && meshes!=null)foreach(var mesh in meshes)if(mesh)mesh.SetPropertyBlock(null);
         if(root)root.SetActive(false);
         ResetTremor();
     }

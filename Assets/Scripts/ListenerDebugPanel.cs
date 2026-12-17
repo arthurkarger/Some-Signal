@@ -40,7 +40,7 @@ public sealed partial class ListenerActivationGate
     {
         var p=b.profile;
         var m=b.Mood;
-        GUILayout.Label($"{b.Goal} • {b.stage} • {b.active}   t {b.data.clock:F1}s   pressure {b.data.pressure:F2}   quiet {b.data.quiet:F1}s");
+        GUILayout.Label($"{b.Goal} • {b.stage} • {ListenerBrain.Tactic(b.active)} / {b.active}   t {b.data.clock:F1}s   pressure {b.data.pressure:F2}   quiet {b.data.quiet:F1}s");
         GUILayout.Label($"Attention {m.attention:F2}  Curiosity {m.curiosity:F2}  Patience {m.patience:F2}  Anxiety {m.anxiety:F2}\n"+
             $"Hostility {m.hostility:F2}  Irritation {m.irritation:F2}  Possessiveness {m.possessive:F2}");
         GUILayout.Label($"Certainty {p.certainty:F2}  Curious {p.curious:F2}  Cautious {p.cautious:F2}  Persistent {p.persistent:F2}\n"+

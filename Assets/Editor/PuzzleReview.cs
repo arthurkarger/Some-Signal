@@ -15,6 +15,12 @@ static class PuzzleReview
 
     static void CheckSteam(HousePuzzle house)
     {
+        var gate=house.GetComponent<ListenerActivationGate>();
+        Check(gate && gate.house==house && gate.settings && gate.settings.tuning!=null &&
+            gate.settings.tuning.Valid() && gate.Phase==ListenerPhase.Dormant,"Listener scene binding");
+        foreach(string sound in new[]{"ParanormalSteps2","SpiritBreath","Steam/Knock"})
+            Check(Resources.Load<AudioClip>("Audio/"+sound),"Listener audio "+sound);
+        Check(house.bath.release,"Listener latch");
         var steam=house.steam;
         Check(steam && steam.view && steam.valve && steam.avatar && steam.glass && steam.ceramic &&
             steam.spray && steam.tap && steam.tiles.Length==4,"bathroom setup");

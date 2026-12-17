@@ -14,7 +14,7 @@ public static partial class CorridorBuilder
         steam.house=puzzle;
         var gate=puzzle.gameObject.AddComponent<ListenerActivationGate>();
         gate.house=puzzle;
-        gate.settings=GetOrCreate("Listener.asset",()=>ScriptableObject.CreateInstance<ListenerSettings>());
+        gate.settings=Load<ListenerSettings>("Assets/Listener.asset");
         steam.view=player.view.GetComponent<Camera>();
         steam.view.cullingMask &= ~(1<<24);
         var probe=Load<Cubemap>(Art+"Lighting/Bath.exr");

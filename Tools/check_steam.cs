@@ -67,8 +67,10 @@ static class SteamChecks
     {
         Check(g.Listener==null,"dormant on creation");
         int i=Array.FindIndex(band,s=>s.id==Game.PictureStation);
-        Check(!g.RevealWhisper() && g.Sample(g.Center(i),true,3) && g.Detach(g.Picture) && g.Collect() &&
+        Check(!g.RevealWhisper() && g.Sample(g.Center(i),true,3) && g.Listener==null &&
+            g.Detach(g.Picture) && g.Collect() && g.Listener==null &&
             !g.RevealWhisper() && g.RecordDoors(true,true),"first puzzle");
+        Check(g.Listener==null,"bathroom unlocked");
     }
     static void Climate()
     {
@@ -184,10 +186,13 @@ static class SteamChecks
         {
             Resources.items=new[]{v};
             g=store.NewCampaign(band);OpenDoor(g);
+            var heat=new BathroomHumidityController();
+            heat.Toggle();
+            Check(heat.Running && g.Listener==null,"shower isolated");
             string seed=g.Seed;
             float f=g.WhisperMHz;
             g.Sample(f,true,5);
-            Check(!g.InWhisper && g.RevealWhisper() && !g.RevealWhisper(),"no early reception");
+            Check(!g.InWhisper && g.RevealWhisper() && !g.RevealWhisper() && g.Listener==null,"no early reception");
             store.Save(g);
             Resources.items=catalog.ToArray();
             g=store.Open(band);
@@ -195,11 +200,11 @@ static class SteamChecks
             g.Sample(f+.2f,true,.01f);
             Check(g.InWhisper && g.Strength>0 && g.Strength<1 && !g.DiscoverWhisper(),"skirt");
             g.Sample(f,true,.01f);
-            Check(g.Center(g.Receiving)==f && g.DiscoverWhisper() && !g.DiscoverWhisper(),"exact tuning");
+            Check(g.Center(g.Receiving)==f && g.DiscoverWhisper() && !g.DiscoverWhisper() && g.Listener==null,"exact tuning");
             for(int j=0;j<4;j++)
             {
                 for(int k=0;k<j;k++) Check(g.Press(v.tiles[k])==Result.Progress,"partial");
-                Check(g.Press(v.tiles[j]%4+1)==Result.Error && g.Errors==j+1,"error");
+                Check(g.Press(v.tiles[j]%4+1)==Result.Error && g.Errors==j+1 && g.Listener==null,"error");
                 store.Save(g);
                 g=store.Open(band);
                 Check(!g.Complete && g.Heard && g.Errors==j+1 && g.Seed==seed && !g.BathOpen &&

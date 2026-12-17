@@ -19,6 +19,11 @@ internal sealed class ListenerRadio
         frame.strength=strength;
         frame.listening=usingDial || nearby;
         frame.unusual=special && strength>.35f;
+        if(usingDial && frame.acousticOnly)
+        {
+            frame.room=ListenerRoom.Office;
+            frame.confidence=Math.Max(frame.confidence,.57f);
+        }
         frame.staticNoise=!special && strength<=0 && usingDial;
         if(!engaged)last=mhz;
         sweep=Math.Max(0,sweep-dt);

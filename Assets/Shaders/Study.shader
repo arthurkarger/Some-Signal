@@ -7,6 +7,7 @@ Shader "Some Signal/Study"
         [NoScaleOffset] _LightField("Cycles irradiance",2D)="black"{}
         [NoScaleOffset] _Probe("Study HDR",Cube)=""{}
         [NoScaleOffset] _SplitSum("BRDF",2D)="white"{}
+        [HideInInspector] _ListenerNeck("Neck pivot and yaw",Vector)=(0,0,0,0)
         _RoomMin("Room minimum",Vector)=(6.75,0,6.34,0)
         _RoomMax("Room maximum",Vector)=(10.65,2.58,10.38,0)
         _Capture("Probe position",Vector)=(8.31,1.49,8.36,0)
@@ -41,7 +42,7 @@ Shader "Some Signal/Study"
 
 
             CBUFFER_START(UnityPerMaterial)
-                float4 _RoomMin, _RoomMax, _Capture;
+                float4 _RoomMin, _RoomMax, _Capture, _ListenerNeck;
                 half4 _Tint;
                 half _Rough, _Metal, _Strength, _Glow, _Glass, _Cull, _ProbeDiffuse, _Bath, _Tiles, _Tallies;
             CBUFFER_END
@@ -82,10 +83,23 @@ Shader "Some Signal/Study"
                 Varyings o;
                 o.world = TransformObjectToWorld(v.pos.xyz);
                 if (_Tiles>.5) o.world.z+=BathOffset(o.world);
-                o.pos = TransformWorldToHClip(o.world);
                 o.uv = float4(v.uv,v.baked);
                 o.n = TransformObjectToWorldNormal(v.normal);
                 o.t = half4(TransformObjectToWorldDir(v.tangent.xyz),v.tangent.w*GetOddNegativeScale());
+                // Only the pooled Listener supplies a nonzero yaw. Bend from the shoulders
+                // into a rigid skull using one world pivot for the five separate FBX parts.
+                UNITY_BRANCH if (abs(_ListenerNeck.w) > .00001)
+                {
+                    float3 offset = o.world - _ListenerNeck.xyz;
+                    float angle = _ListenerNeck.w * smoothstep(-.10,.115,offset.y);
+                    float s,c;
+                    sincos(angle,s,c);
+                    float2x2 yaw = float2x2(c,s,-s,c);
+                    o.world.xz = _ListenerNeck.xz + mul(yaw,offset.xz);
+                    o.n.xz = mul(yaw,o.n.xz);
+                    o.t.xz = mul(yaw,o.t.xz);
+                }
+                o.pos = TransformWorldToHClip(o.world);
                 return o;
             }
             float _RelayRoomPower, _RelaySpiritDim;

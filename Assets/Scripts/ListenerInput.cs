@@ -1,6 +1,6 @@
 using System;
 
-public enum ListenerCue { None, Step, Door, Shower, Radio, PuzzleTry, PuzzleMiss, PuzzleSolved, Object, Presence, Water }
+public enum ListenerCue { None, Step, Door, Shower, Radio, PuzzleTry, PuzzleMiss, PuzzleSolved, Object, Presence, Water, PuzzleLeave, PuzzleResume }
 public enum ListenerRoom { Unknown, Hall, Bend, Office, Bath }
 public enum ListenerSight { Hidden, Peripheral, Glance, Direct }
 
@@ -13,7 +13,7 @@ public struct ListenerFrame
     public float confidence, speed, turn, sound, distance, focus, light;
     public bool staticNoise, listening, unusual, tuning, revisit, abandoned, investigating;
     public float strength,volume,frequency;
-    public bool radioOn;
+    public bool radioOn,acousticOnly;
 }
 
 public static class ListenerEvidence

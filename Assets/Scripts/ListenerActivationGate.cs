@@ -11,7 +11,7 @@ public sealed partial class ListenerActivationGate : MonoBehaviour
     public ListenerPhase Phase => game?.Listener?.phase ?? ListenerPhase.Dormant;
     void Start()
     {
-        if(!house || !house.steam || !house.sound || !settings || settings.tuning==null)
+        if(!house || !house.steam || !house.sound || !settings || settings.tuning==null || !settings.tuning.Valid())
         { Debug.LogError("Incomplete Listener bindings",this); enabled=false; return; }
         tuning=settings.tuning;
 #if DEVELOPMENT_BUILD && !UNITY_EDITOR
@@ -50,7 +50,11 @@ public sealed partial class ListenerActivationGate : MonoBehaviour
 #endif
         float dt=Time.deltaTime;
         if(!Application.isFocused || AudioListener.pause || dt<=0){Interrupt();return;}
-        if(anomalyTime>0){anomalyTime-=dt;world.Tick(dt);}
+        if(anomalyTime>0)
+        {
+            if(Critical || house.sound.radio.Inspecting)Interrupt();
+            else {anomalyTime-=dt;world.Tick(dt);}
+        }
         if(Phase==ListenerPhase.Observing)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

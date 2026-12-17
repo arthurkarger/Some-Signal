@@ -39,7 +39,7 @@ internal sealed class ListenerSpace
         if(room==ListenerRoom.Office || room==ListenerRoom.Bath)return h.circuit.roomPower;
         return Mathf.Clamp01(h.circuit.SampleIndirect(p,Vector3.up*.5f).magnitude*3);
     }
-    internal int Find(int previous,float range,bool visibleBody,bool behind)
+    internal int Find(int previous,float range,bool visibleBody,bool behind,Vector3? trace=null)
     {
         Transform eye=camera.transform;
         GeometryUtility.CalculateFrustumPlanes(camera,planes);
@@ -59,6 +59,12 @@ internal sealed class ListenerSpace
             if(behind && facing>-.24f)continue;
             if(GeometryUtility.TestPlanesAABB(planes,new Bounds(points[i]+Vector3.up*.88f,new Vector3(.8f,1.8f,.8f))))continue;
             float score=(1-d/range)*.42f+.22f*(1-facing)+(there==here?.04f:.24f);
+            if(trace.HasValue)
+            {
+                float offset=Vector3.Distance(trace.Value,point);
+                if(offset>tuning.hearingRange)continue;
+                score=.2f*score+.8f*(1-offset/tuning.hearingRange);
+            }
             if(score+.15f<=best || !Clear(points[i]))continue;
             if(visibleBody)
             {

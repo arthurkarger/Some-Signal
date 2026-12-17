@@ -1,6 +1,7 @@
 using System;
 
 public enum ListenerGoal { Observe, Study, Attract, InfluenceRadio, Pressure, Withdraw }
+public enum ListenerTactic { Wait, Audio, Spatial, Psychological, Visual, Radio, Environment, Reflection }
 public enum ListenerPlan { Waiting, Prepare, Manifest, Evaluate, Recover }
 
 [Serializable]
@@ -51,6 +52,37 @@ internal sealed partial class ListenerBrain
         stage=ListenerPlan.Prepare;
     }
 
+    internal static ListenerTactic Tactic(ListenerAct a)
+    {
+        switch(a)
+        {
+            case ListenerAct.Knock:return ListenerTactic.Audio;
+            case ListenerAct.Steps:
+            case ListenerAct.Lure:return ListenerTactic.Spatial;
+            case ListenerAct.Breath:return ListenerTactic.Psychological;
+            case ListenerAct.Silhouette:return ListenerTactic.Visual;
+            case ListenerAct.Receiver:return ListenerTactic.Radio;
+            case ListenerAct.Power:return ListenerTactic.Environment;
+            case ListenerAct.Glass:return ListenerTactic.Reflection;
+            default:return ListenerTactic.Wait;
+        }
+    }
+
+    float Strategy(ListenerTactic tactic,ListenerFrame f)
+    {
+        switch(tactic)
+        {
+            case ListenerTactic.Audio:return Goal==ListenerGoal.Study?.9f:.55f;
+            case ListenerTactic.Spatial:return Unit(.52f+.26f*profile.avoidant+.25f*profile.exploratory);
+            case ListenerTactic.Psychological:return Unit(.52f+.45f*Search+.4f*profile.cautious+.24f*Mood.anxiety);
+            case ListenerTactic.Visual:return Unit(.74f+.2f*profile.observant-.22f*Search);
+            case ListenerTactic.Radio:return f.staticNoise?1:0;
+            case ListenerTactic.Environment:return Unit(.55f+.5f*Mood.irritation+.23f*Repeated);
+            case ListenerTactic.Reflection:return f.target==1?1:0;
+            default:return 0;
+        }
+    }
+
     float Affinity(ListenerAct a,ListenerFrame f)
     {
         switch(a)
@@ -80,7 +112,11 @@ internal sealed partial class ListenerBrain
             if((allowed&(1<<k))==0 || rule.cost>budget || Mood.attention<rule.attention ||
                data.clock<Plan.availableAt[k] || a==Plan.last)continue;
             float learned=(Memory.response[k]-.5f)*Memory.evidence[k]*t.learningWeight;
-            float score=rule.weight*(.29f+.49f*Unit(Affinity(a,f))+.12f*Mood.attention+.10f*goals[(int)Goal]);
+            var tactic=Tactic(a);
+            float opportunity=Strategy(tactic,f);
+            if(tactic==Tactic(Plan.last))opportunity*=t.echoPenalty;
+            float score=rule.weight*(.19f+.32f*Unit(Affinity(a,f))+.29f*opportunity+
+                .10f*Mood.attention+.10f*goals[(int)Goal]);
             score+=learned;
             if(a==Plan.previous)score*=t.echoPenalty;
             scores[k]=Unit(score+(Random01()-.5f)*t.variationInChoice);
@@ -99,7 +135,8 @@ internal sealed partial class ListenerBrain
         stage=ListenerPlan.Manifest;
         // If the game exits during an effect, allow a quiet restart without replaying it.
         Plan.decision=data.clock+Rule(kind).duration+t.reactionWindow+t.recovery;
-        Plan.previous=Plan.last;Plan.last=kind;Plan.lastAnchor=anchor;
+        Plan.previous=Plan.last;Plan.last=kind;
+        if(anchor>=0)Plan.lastAnchor=anchor;
         Plan.availableAt[(int)kind]=data.clock+Rule(kind).cooldown;
     }
     internal void Finish(ListenerFrame f,ListenerResponse result)
@@ -107,7 +144,7 @@ internal sealed partial class ListenerBrain
         if(active==ListenerAct.Silence)return;
         bool cancelled=result==ListenerResponse.Interrupt;
         if(cancelled)Plan.interrupted++;
-        else
+        else if(result!=ListenerResponse.None)
         {
             bool achieved=Goal==ListenerGoal.Study || (Goal==ListenerGoal.Attract?
                 result==ListenerResponse.Approach:result!=ListenerResponse.Ignore);

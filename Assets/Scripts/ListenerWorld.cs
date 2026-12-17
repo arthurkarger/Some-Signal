@@ -79,7 +79,9 @@ internal sealed class ListenerWorld
     }
     internal void Sight(ListenerSight sight,float dt)
     {
-        if(Body)gaze=sight==ListenerSight.Glance || sight==ListenerSight.Direct?gaze+dt:0;
+        if(!Body)return;
+        if(!ListenerSpace.Clear(Target-Vector3.up*1.47f)){End();return;}
+        gaze=sight==ListenerSight.Glance || sight==ListenerSight.Direct?gaze+dt:0;
     }
     internal void Tick(float dt)
     {

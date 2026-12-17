@@ -1,0 +1,144 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 402685c93ab0436fb51f71fe12c4bae7, type: 3}
+  m_Name: Listener
+  m_EditorClassIdentifier:
+  tuning:
+    acknowledgeSeconds: 3.5
+    actions:
+    - action: 1
+      attention: 0.14
+      cooldown: 45
+      cost: 1
+      duration: 1
+      range: 7
+      weight: 0.71
+    - action: 2
+      attention: 0.15
+      cooldown: 65
+      cost: 1
+      duration: 3.6
+      range: 8
+      weight: 0.66
+    - action: 3
+      attention: 0.22
+      cooldown: 74
+      cost: 1
+      duration: 4.8
+      range: 4
+      weight: 0.71
+    - action: 4
+      attention: 0.25
+      cooldown: 83
+      cost: 3
+      duration: 12
+      range: 8
+      weight: 0.8
+    - action: 5
+      attention: 0.13
+      cooldown: 49
+      cost: 1
+      duration: 2.1
+      range: 4
+      weight: 0.91
+    - action: 6
+      attention: 0.24
+      cooldown: 86
+      cost: 2
+      duration: 5.8
+      range: 9
+      weight: 0.71
+    - action: 7
+      attention: 0.25
+      cooldown: 95
+      cost: 2
+      duration: 3.8
+      range: 3
+      weight: 0.73
+    - action: 8
+      attention: 0.16
+      cooldown: 65
+      cost: 1
+      duration: 1.05
+      range: 7
+      weight: 0.64
+    afterAnomaly: 7
+    anxietyGain: 0.67
+    approachDistance: 0.65
+    attentionGain: 0.85
+    attract: 1
+    audibleVolume: 0.08
+    ceiling: 0.72
+    commit: 12
+    curiosityGain: 0.6
+    deadline: 54
+    decideEvery: 3.6
+    delayWeight: 0.32
+    desktopBudget: 3
+    desktopScan: 0.16
+    detectionFloor: 0.09
+    dim: 0.16
+    echoPenalty: 0.7
+    economyScan: 0.36
+    emotionRecovery: 36
+    emotionRise: 12
+    exclusion: 2.15
+    firstObservation: 16
+    gazeRadius: 0.14
+    habitDecay: 120
+    hearingRange: 12
+    hostilityLimit: 0.71
+    hysteresis: 0.11
+    influenceRadio: 1
+    initialSilence: 13
+    interference: 0.11
+    irritatedAt: 0.42
+    learningSeconds: 14
+    learningWeight: 0.37
+    memoryLifetime: 720
+    mergeWindow: 45
+    minAperture: 0.36
+    mistakeWeight: 0.49
+    mobileBudget: 3
+    mobileScan: 0.23
+    observeGoal: 1
+    patienceDrain: 0.75
+    personality:
+      aggression: 0.44
+      curiosity: 0.73
+      manipulation: 0.67
+      neglect: 0.51
+      ownership: 0.55
+      patience: 0.62
+      radio: 0.73
+      territory: 0.56
+    pressureGoal: 1
+    reactionDot: 0.89
+    reactionWindow: 5
+    recovery: 21
+    reinforcement: 0.33
+    relocateEvery: 7
+    repeatWindow: 12
+    sightRange: 9
+    silence: 0.39
+    soundLevel: 0.125
+    stagnation: 75
+    staticTolerance: 22
+    staticWeight: 0.65
+    studyObject: 1.1
+    territoryGain: 0.8
+    testReaction: 1
+    tuneDwell: 1.1
+    turnThreshold: 68
+    variation: 0.17
+    variationInChoice: 0.075
+    withdrawAfter: 0.67

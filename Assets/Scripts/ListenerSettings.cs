@@ -5,6 +5,12 @@ using UnityEngine;
 public sealed class ListenerSettings : ScriptableObject
 {
     public ListenerTuning tuning=new ListenerTuning();
+#if UNITY_EDITOR
+    void OnValidate()
+    {
+        if(tuning==null || !tuning.Valid())Debug.LogError("Invalid Listener tuning or missing/duplicate action",this);
+    }
+#endif
 }
 
 [Serializable]
@@ -74,10 +80,10 @@ public sealed partial class ListenerTuning
     public ListenerActionRule[] actions={
         new ListenerActionRule(ListenerAct.Knock,.71f,.14f,45,1,7),
         new ListenerActionRule(ListenerAct.Steps,.66f,.15f,65,3.6f,8),
-        new ListenerActionRule(ListenerAct.Breath,.64f,.22f,74,4.8f,4),
+        new ListenerActionRule(ListenerAct.Breath,.71f,.22f,74,4.8f,4),
         new ListenerActionRule(ListenerAct.Silhouette,.8f,.25f,83,12,8,3),
         new ListenerActionRule(ListenerAct.Receiver,.91f,.13f,49,2.1f,4),
-        new ListenerActionRule(ListenerAct.Power,.64f,.24f,86,5.8f,9,2),
+        new ListenerActionRule(ListenerAct.Power,.71f,.24f,86,5.8f,9,2),
         new ListenerActionRule(ListenerAct.Glass,.73f,.25f,95,3.8f,3,2),
         new ListenerActionRule(ListenerAct.Lure,.64f,.16f,65,1.05f,7)};
 }
@@ -109,4 +115,29 @@ public sealed partial class ListenerTuning
     [Range(.25f,.98f)] public float reactionDot=.89f;
     [Range(1,3)] public int mobileBudget=3,desktopBudget=3;
     [Min(1)] public float acknowledgeSeconds=3.5f;
+}
+
+public sealed partial class ListenerTuning
+{
+    // Validate at scene construction and binding, never in an update loop.
+    public bool Valid()
+    {
+        if(actions==null || actions.Length!=(int)ListenerAct.Count-1 || personality==null)return false;
+        int mask=0;
+        foreach(var r in actions)
+        {
+            if(r==null || r.action<=0 || r.action>=ListenerAct.Count || (mask&(1<<(int)r.action))!=0 ||
+               !(r.weight>=0 && r.weight<=1 && r.attention>=0 && r.attention<=1 &&
+                 r.duration>=.1f && r.range>=1 && r.cooldown>=1 && r.cost>=1 && r.cost<=3))return false;
+            mask|=1<<(int)r.action;
+        }
+        return initialSilence>=2 && afterAnomaly>=1 && firstObservation>=4 &&
+            desktopScan>=.08f && mobileScan>=.08f && economyScan>=.08f &&
+            desktopBudget>=1 && desktopBudget<=3 && mobileBudget>=1 && mobileBudget<=3 &&
+            decideEvery>=1 && commit>=1 && deadline>=commit && reactionWindow>=1 &&
+            exclusion>=1.6f && relocateEvery>=1 && sightRange>=2 && hearingRange>=2 &&
+            learningSeconds>=1 && habitDecay>=1 && staticTolerance>=1 && stagnation>=1 &&
+            memoryLifetime>=15 && emotionRise>=.5f && emotionRecovery>=.5f &&
+            recovery>=3 && ceiling>0 && ceiling<1 && soundLevel>=0 && soundLevel<=.22f;
+    }
 }

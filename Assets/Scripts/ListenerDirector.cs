@@ -20,8 +20,8 @@ public sealed partial class ListenerActivationGate
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         if(house.steam.Sandbox)return;
 #endif
-        if(kind==ListenerCue.PuzzleTry || kind==ListenerCue.PuzzleMiss)puzzleInProgress=true;
-        if(kind==ListenerCue.PuzzleSolved)puzzleInProgress=false;
+        if(kind==ListenerCue.PuzzleTry || kind==ListenerCue.PuzzleMiss || kind==ListenerCue.PuzzleResume)puzzleInProgress=true;
+        if(kind==ListenerCue.PuzzleSolved || kind==ListenerCue.PuzzleLeave)puzzleInProgress=false;
         senses.Emit(kind,origin,Mathf.Clamp01(intensity),.85f,80,2600);
         narrative.Protect(tuning.acknowledgeSeconds);
     }
@@ -35,6 +35,9 @@ public sealed partial class ListenerActivationGate
     float accumulator,checkpoint,relocate,responseTime,startDistance,startDot,waterPulse,anomalyTime;
     int previousEar=-1;
     ListenerResponse response;
+    float witnessTime;
+    ListenerFrame evidence;
+    StudyDoor LureDoor=>frame.room==ListenerRoom.Bend || frame.room==ListenerRoom.Office?house.office:house.bath;
     Vector3 target;
     bool economy;
     Transform Eye=>house.steam.view.transform;
@@ -73,9 +76,9 @@ public sealed partial class ListenerActivationGate
         narrative.Tick(dt);
         bool locked=Critical;
 
-        if(brain.active!=0 && !ListenerNarrative.Permit(locked,house.sound.radio.Inspecting,
-            house.sound.radio.Powered,brain.active))CancelAction();
-        if(locked || (brain.active==ListenerAct.Receiver && !world.Available(ListenerAct.Receiver)))
+        if(brain.active!=0 && (!ListenerNarrative.Permit(locked,house.sound.radio.Inspecting,
+            house.sound.radio.Powered,brain.active) ||
+            (brain.active==ListenerAct.Receiver && !world.Available(ListenerAct.Receiver))))
             CancelAction();
         Profiler.BeginSample("Listener.WorldInteraction");
         world.Tick(dt);
@@ -89,7 +92,7 @@ public sealed partial class ListenerActivationGate
             senses.Emit(ListenerCue.Water,house.steam.tap.bounds.center,.57f,.5f,400,7800);
             waterPulse=2.5f;
         }
-        frame=senses.Sample(dt,world.Body);
+        frame=senses.Sample(dt);
         world.Sight(frame.sight,dt);
         world.Filter();
         Profiler.EndSample();
@@ -117,8 +120,8 @@ public sealed partial class ListenerActivationGate
         else if(!locked && data.clock>=brain.Plan.decision)Decide();
         else if(!locked && data.clock>=relocate)Reposition();
         Profiler.EndSample();
-        if(checkpoint>=15){checkpoint=0;game.ChangedListener();house.sound.Checkpoint();}
-        else game.ChangedListener();
+        game.ChangedListener();
+        if(checkpoint>=15){checkpoint=0;house.sound.Checkpoint();}
     }
 
     void Reposition()
@@ -126,7 +129,9 @@ public sealed partial class ListenerActivationGate
         relocate=game.Listener.clock+tuning.relocateEvery*(1+brain.Traits.patience);
         // A sound can draw hidden attention, but never move the visible model.
         if(frame.cue==0 && frame.confidence>.28f && brain.Search<.45f)return;
-        int index=space.Find(previousEar,tuning.sightRange,true,false);
+        var trace=senses.Trace;
+        if(!trace.HasValue)return;
+        int index=space.Find(previousEar,tuning.hearingRange,false,false,trace);
         if(index<0)return;
         previousEar=index;
         senses.MoveEar(ListenerSpace.Eye(index));
@@ -141,7 +146,7 @@ public sealed partial class ListenerActivationGate
         Profiler.BeginSample("Listener.Decision");
         int allowed=0;
         foreach(var r in tuning.actions)
-            if(Allowed(r.action) && world.Available(r.action))allowed|=1<<(int)r.action;
+            if(Allowed(r) && world.Available(r.action))allowed|=1<<(int)r.action;
         ListenerAct act=brain.Choose(frame,allowed,Budget);
         Profiler.EndSample();
         if(act==0)return;
@@ -153,8 +158,7 @@ public sealed partial class ListenerActivationGate
             case ListenerAct.Glass:target=house.steam.glass.bounds.center;break;
             case ListenerAct.Receiver:target=house.sound.transform.position;break;
             case ListenerAct.Lure:
-                var door=frame.room==ListenerRoom.Bend || frame.room==ListenerRoom.Office?house.office:house.bath;
-                target=door.knob.bounds.center;
+                target=LureDoor.knob.bounds.center;
                 break;
             case ListenerAct.Power:target=eye.position+eye.forward*2+Vector3.up;break;
             default:
@@ -164,7 +168,8 @@ public sealed partial class ListenerActivationGate
                     ListenerSpace.Foot(index)+Vector3.up*.14f:ListenerSpace.Eye(index);
                 break;
         }
-        if(Vector3.Distance(eye.position,target)>rule.range)return;
+        if(Vector3.Distance(eye.position,target)>rule.range)
+        {plan.availableAt[(int)act]=game.Listener.clock+tuning.decideEvery*2;return;}
         float intensity=Mathf.Clamp01(.32f+.36f*brain.Mood.attention+.3f*brain.Mood.hostility);
         if(!world.Begin(act,target,rule.duration,intensity))return;
         brain.Started(act,index);
@@ -172,14 +177,16 @@ public sealed partial class ListenerActivationGate
         var delta=target-eye.position;
         startDistance=delta.magnitude;startDot=Vector3.Dot(eye.forward,delta.normalized);
         if(index>=0){senses.MoveEar(ListenerSpace.Eye(index));previousEar=index;}
-        responseTime=0;response=ListenerResponse.None;
+        witnessTime=responseTime=0;response=ListenerResponse.None;evidence=frame;
         game.ChangedListener();house.sound.Checkpoint();
     }
     void Evaluate(float dt)
     {
         Vector3 delta=target-Eye.position;
-        if(frame.confidence>=tuning.detectionFloor || frame.listening)
+        if(!frame.acousticOnly && frame.confidence>=tuning.detectionFloor)
         {
+            witnessTime+=dt;
+            evidence=frame;
             var result=ListenerReaction.Read(startDistance,delta.magnitude,startDot,
                 Vector3.Dot(Eye.forward,delta.normalized),tuning);
             if(result!=0 && (response==0 || response==ListenerResponse.Turn))response=result;
@@ -188,19 +195,30 @@ public sealed partial class ListenerActivationGate
         brain.stage=ListenerPlan.Evaluate;
         responseTime+=dt;
         if(responseTime<tuning.reactionWindow && (response==0 || responseTime<.85f))return;
-        brain.Finish(frame,response==0?ListenerResponse.Ignore:response);
+        // Unseen reactions are missing data, not indifference.
+        brain.Finish(evidence,response!=0?response:witnessTime>=.85f?ListenerResponse.Ignore:ListenerResponse.None);
         game.ChangedListener();house.sound.Checkpoint();
     }
     bool Critical=>(narrative!=null && narrative.Locked) || house.steam.penalty.Active ||
         (house.sound.ProtectProgramme && (house.sound.radio.Inspecting ||
          ListenerPerception.Room(Eye.position)==ListenerRoom.Office));
-    bool Allowed(ListenerAct act)
+    bool Allowed(ListenerActionRule rule)
     {
+        var act=rule.action;
         if(!ListenerNarrative.Permit(Critical,house.sound.radio.Inspecting,frame.listening,act))return false;
         if(act==ListenerAct.Receiver)return frame.staticNoise && brain.StaticRun>=tuning.staticTolerance;
 
-        if(act==ListenerAct.Glass)return frame.room==ListenerRoom.Bath && frame.target==1 && frame.focus>1;
-        if(act==ListenerAct.Power)return frame.room!=ListenerRoom.Bath && frame.room!=ListenerRoom.Unknown;
+        if(act==ListenerAct.Glass)return frame.room==ListenerRoom.Bath && frame.target==1 && frame.focus>1 &&
+            (house.steam.glass.bounds.center-Eye.position).sqrMagnitude<=rule.range*rule.range;
+        if(act==ListenerAct.Lure)
+        {
+            var delta=LureDoor.knob.bounds.center-Eye.position;
+            return frame.confidence>=tuning.detectionFloor && !LureDoor.locked &&
+                delta.sqrMagnitude<=rule.range*rule.range && delta.sqrMagnitude>1 &&
+                Vector3.Dot(delta.normalized,Eye.forward)<.7f;
+        }
+        if(act==ListenerAct.Power)return !frame.acousticOnly && frame.room!=ListenerRoom.Bath && frame.room!=ListenerRoom.Unknown;
+        if(frame.acousticOnly && (act==ListenerAct.Breath || act==ListenerAct.Silhouette))return false;
         return frame.confidence>=tuning.detectionFloor;
     }
     void CancelAction()
