@@ -45,9 +45,10 @@ internal sealed class BathroomWhisperTransmission
     {
         Stop();
         variant=game.Recording;
+        voice.clip=variant ? variant.voice : null;
+        hum.clip=variant ? variant.humming : null;
         if(!variant) return;
-        voice.clip=variant.voice;
-        hum.clip=variant.humming;
+        voice.clip.LoadAudioData();
         saturation.distortionLevel=variant.distortion;
     }
 
@@ -70,7 +71,7 @@ internal sealed class BathroomWhisperTransmission
             taps=0;
             voice.volume=hum.volume=water.volume=knock.volume=0;
             hum.loop=water.loop=true;
-            hum.Play();
+            if(hum.clip) hum.Play();
             water.Play();
             voice.PlayDelayed(variant.leadIn);
         }

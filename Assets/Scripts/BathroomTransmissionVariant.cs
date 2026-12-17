@@ -7,6 +7,8 @@ public sealed class BathroomTransmissionVariant : ScriptableObject
     public string identifier;
     public bool available=true;
     public AudioClip voice,humming;
+    // A complete solo take can run without a separate humming track.
+    public bool allowSoloVoice;
     public int[] tiles=new int[4];
     [Range(.01f,1)] public float gain=.84f;
     [Min(0)] public float leadIn=1.8f;
@@ -30,7 +32,7 @@ public sealed class BathroomTransmissionVariant : ScriptableObject
             if(string.IsNullOrWhiteSpace(identifier) || identifier.StartsWith("__")) return "Informe um ID permanente.";
             if(!RadioCampaign.Permutation(Code)) return "Use quatro valores de 1 a 4, sem repetição.";
             if(!voice || voice.samples==0) return "Falta a gravação dos números.";
-            if(!humming || humming.samples==0) return "Falta o cantarolar.";
+            if(humming ? humming.samples==0 : !allowSoloVoice) return "Falta o cantarolar.";
             return null;
         }
     }

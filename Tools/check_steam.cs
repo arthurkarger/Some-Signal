@@ -131,6 +131,13 @@ static class SteamChecks
         foreach(var t in new[]{null,new int[0],new[]{1,2,3},new[]{1,1,2,3},new[]{5,3,2,1},new[]{0,2,3,4}})
         { invalid.tiles=t;Check(invalid.Issue!=null,"invalid sequence"); }
         var missing=Make("missing",3142);missing.voice=null;
+        var solo=Make("whisper-en-3142",3142);solo.humming=null;
+        Check(solo.Issue!=null,"missing required humming");
+        solo.allowSoloVoice=true;
+        Check(solo.Issue==null,"valid solo voice");
+        solo.voice=null;
+        Check(solo.Issue!=null,"no empty solo voice");
+        foreach(var take in catalog){take.humming=null;take.allowSoloVoice=true;}
         Resources.items=new[]{invalid,missing,Make("dup",3142),Make("dup",1432)};
         var store=new RadioCampaignStore(dir);
         Game g=store.NewCampaign(band);
