@@ -107,8 +107,7 @@ public sealed class HousePuzzle : MonoBehaviour
         }
         else
         {
-            if (target!=Available || !Physics.Raycast(ray,out var hit,Reach,
-                Physics.DefaultRaycastLayers,target==key ? QueryTriggerInteraction.Collide : QueryTriggerInteraction.Ignore) || hit.collider!=target) return false;
+            if (target!=Available || !CorridorWalk.InteractionRaycast(ray,Reach,target==key ? QueryTriggerInteraction.Collide : QueryTriggerInteraction.Ignore,out var hit) || hit.collider!=target) return false;
             if (target==chosen.box && game.Detach(chosen.id))
             {
                 chosen.Drop(false,circuit,brass);
