@@ -4,6 +4,28 @@ using UnityEngine.Profiling;
 // Runs on the activation gate. No independent update loop or second entity.
 public sealed partial class ListenerActivationGate
 {
+    ListenerNarrative narrative;
+    bool puzzleInProgress;
+    // Future puzzles can reserve the room without giving this system any solution data.
+    public System.IDisposable ReserveStory()
+    {
+        if(game==null)return null;
+        if(narrative==null)narrative=new ListenerNarrative();
+        Interrupt();
+        return narrative.Reserve();
+    }
+    public void ReportInteraction(ListenerCue kind,Vector3 origin,float intensity)
+    {
+        if(brain==null || !isActiveAndEnabled || !game.OwnsListener(house.sound.Campaign))return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if(house.steam.Sandbox)return;
+#endif
+        if(kind==ListenerCue.PuzzleTry || kind==ListenerCue.PuzzleMiss)puzzleInProgress=true;
+        if(kind==ListenerCue.PuzzleSolved)puzzleInProgress=false;
+        senses.Emit(kind,origin,Mathf.Clamp01(intensity),.85f,80,2600);
+        narrative.Protect(tuning.acknowledgeSeconds);
+    }
+
     ListenerBrain brain;
     ListenerWorld world;
     ListenerPerception senses;
@@ -26,7 +48,7 @@ public sealed partial class ListenerActivationGate
     }
     partial void Anomaly()
     {
-        if(house.sound.ProtectProgramme || house.sound.radio.Inspecting || house.steam.penalty.Active)return;
+        if(Critical || house.sound.radio.Inspecting)return;
         PrepareWorld();
         int index=space.Find(-1,7,false,false);
         if(index>=0 && world.Begin(ListenerAct.Knock,ListenerSpace.Eye(index),.96f,.26f))
@@ -41,13 +63,18 @@ public sealed partial class ListenerActivationGate
             brain=new ListenerBrain(game.Listener,tuning);
             house.Ear=senses=new ListenerPerception(house,tuning);
             radioMemory=new ListenerRadio();
+            house.Narrative=narrative??(narrative=new ListenerNarrative());
             economy=Application.isMobilePlatform && SystemInfo.systemMemorySize>0 && SystemInfo.systemMemorySize<5000;
             game.ChangedListener();
         }
         var data=game.Listener;
         data.clock+=dt;
         accumulator+=dt;checkpoint+=dt;
+        narrative.Tick(dt);
         bool locked=Critical;
+
+        if(brain.active!=0 && !ListenerNarrative.Permit(locked,house.sound.radio.Inspecting,
+            house.sound.radio.Powered,brain.active))CancelAction();
         if(locked || (brain.active==ListenerAct.Receiver && !world.Available(ListenerAct.Receiver)))
             CancelAction();
         Profiler.BeginSample("Listener.WorldInteraction");
@@ -75,6 +102,7 @@ public sealed partial class ListenerActivationGate
         if(frame.tuning)senses.Emit(ListenerCue.Radio,house.sound.transform.position,.56f,.55f,400,4800);
         Profiler.EndSample();
         Profiler.BeginSample("Listener.Behavior");
+        frame.investigating=puzzleInProgress && frame.confidence>=tuning.detectionFloor;
         brain.Profile(frame,dt);
         brain.Feel(frame,dt);
         Profiler.EndSample();
@@ -163,12 +191,14 @@ public sealed partial class ListenerActivationGate
         brain.Finish(frame,response==0?ListenerResponse.Ignore:response);
         game.ChangedListener();house.sound.Checkpoint();
     }
-    bool Critical=>house.sound.ProtectProgramme || house.steam.penalty.Active;
+    bool Critical=>(narrative!=null && narrative.Locked) || house.steam.penalty.Active ||
+        (house.sound.ProtectProgramme && (house.sound.radio.Inspecting ||
+         ListenerPerception.Room(Eye.position)==ListenerRoom.Office));
     bool Allowed(ListenerAct act)
     {
-        if(Critical)return false;
+        if(!ListenerNarrative.Permit(Critical,house.sound.radio.Inspecting,frame.listening,act))return false;
         if(act==ListenerAct.Receiver)return frame.staticNoise && brain.StaticRun>=tuning.staticTolerance;
-        if(house.sound.radio.Inspecting)return false;
+
         if(act==ListenerAct.Glass)return frame.room==ListenerRoom.Bath && frame.target==1 && frame.focus>1;
         if(act==ListenerAct.Power)return frame.room!=ListenerRoom.Bath && frame.room!=ListenerRoom.Unknown;
         return frame.confidence>=tuning.detectionFloor;
@@ -189,7 +219,8 @@ public sealed partial class ListenerActivationGate
     partial void Shutdown()
     {
         Interrupt();
-        if(house)house.Ear=null;
+        if(house){house.Ear=null;house.Narrative=null;}
+        narrative=null;puzzleInProgress=false;
         world?.Dispose();
         brain=null;world=null;senses=null;space=null;radioMemory=null;
         frame=default;previousEar=-1;checkpoint=accumulator=relocate=waterPulse=0;

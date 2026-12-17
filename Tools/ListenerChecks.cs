@@ -3,6 +3,12 @@ static class ListenerChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var locks=new ListenerNarrative();
+        var a=locks.Reserve();var second=locks.Reserve();a.Dispose();a.Dispose();
+        check(locks.Locked,"nested lock");second.Dispose();locks.Protect(2);locks.Tick(1);
+        check(locks.Locked && !ListenerNarrative.Permit(true,true,true,ListenerAct.Receiver),"narrative priority");
+        locks.Tick(1);
+        check(!locks.Locked && !ListenerNarrative.Permit(false,true,true,ListenerAct.Silhouette),"focus protection");
         var t=new ListenerTuning();
         var data=new ListenerRecord{campaign="test",phase=ListenerPhase.Observing};
         var b=new ListenerBrain(data,t);

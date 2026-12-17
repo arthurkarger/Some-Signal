@@ -113,6 +113,7 @@ public sealed class BathroomPuzzleController : MonoBehaviour
             climate.Toggle();
             sound.Turn(climate.Running);
             if(game==house.sound.Campaign) house.Ear?.Emit(ListenerCue.Shower,tap.bounds.center,.88f,.75f,80,4900);
+            if(game==house.sound.Campaign) house.Narrative?.Protect(1.4f);
         }
         else
         {
