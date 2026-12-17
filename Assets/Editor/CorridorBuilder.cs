@@ -15,6 +15,7 @@ public static partial class CorridorBuilder
     const string Root = "Assets/Generated";
     const string ScenePath = Root + "/Corridor.unity";
     const string Art = "Assets/Art/";
+    const string SprayPath = Art + "Steam/Spray_Surface.png";
     const string URP = "Packages/com.unity.render-pipelines.universal/";
     const int FloorLayer = 27;
     static bool Mobile => EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android;
@@ -47,7 +48,14 @@ public static partial class CorridorBuilder
     static void FirstImport()
     {
         if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if ((!File.Exists(ScenePath) || !File.Exists(MainMenuBuilder.ScenePath) || !File.Exists(Root + "/RelaySpecular.asset") || !File.Exists(Root + "/CampaignBand.asset") || !File.Exists(Root + "/Bath_Ivory.mat") || !File.Exists(Root + "/SilverSteam.mat") || File.GetLastWriteTimeUtc(ScenePath)<File.GetLastWriteTimeUtc("Assets/Scripts/BehindDoorDirector.cs")) && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty) return;
+        // Existing generated scenes may predate the projection texture.
+        var door = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Relay_Walnut.mat");
+        if (!File.Exists(ScenePath) || !File.Exists(MainMenuBuilder.ScenePath) ||
+            !File.Exists(Root + "/RelaySpecular.asset") || !File.Exists(Root + "/CampaignBand.asset") ||
+            !File.Exists(Root + "/Bath_Ivory.mat") || !File.Exists(Root + "/SilverSteam.mat") ||
+            !door || !door.HasProperty("_SprayMap") || !door.GetTexture("_SprayMap") ||
+            File.GetLastWriteTimeUtc(ScenePath) < File.GetLastWriteTimeUtc("Assets/Scripts/BehindDoorDirector.cs"))
             Generate();
     }
 
@@ -145,6 +153,9 @@ public static partial class CorridorBuilder
         var map = Load<Texture2D>(Art + "Lighting/Transport.png");
         var field = Load<Texture2D>(Art + "Lighting/Direction.png");
         var entry = Load<Texture2D>(Art + "Steam/Entry_Surface.png");
+        var spray = Load<Texture2D>(SprayPath);
+        if (spray.width != 2048 || spray.height != 2048)
+            throw new InvalidDataException("Incorrect entry projection atlas resolution");
         if (map.width != 4096 || map.height != 4096 || field.width != 2048 || field.height != 2048)
             throw new InvalidDataException("Incorrect lightmap resolution");
         var result = new Dictionary<string, Material>();
@@ -159,6 +170,7 @@ public static partial class CorridorBuilder
             mat.SetTexture("_Surface", f.strength > 0 ? Load<Texture2D>(source + "_Surface.png") : null);
             mat.SetTexture("_Transport", map);
             mat.SetTexture("_EntryMap",entry);
+            mat.SetTexture("_SprayMap",spray);
             mat.SetTexture("_Direction", field);
             foreach (var key in new[] { "Secondary", "Combined", "Bounce0", "Bounce1", "Bounce2", "SplitSum" })
                 mat.SetTexture("_"+key,Load<Texture2D>(Art + "Lighting/"+key+".png"));

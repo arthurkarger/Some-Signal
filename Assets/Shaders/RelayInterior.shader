@@ -20,6 +20,7 @@ Shader "Some Signal/Relay Interior"
         _Glow("Emission",Float)=0
         [NoScaleOffset] _Residue("Dust / staining",2D)="gray"{}
         [NoScaleOffset] _EntryMap("Stain and arrival",2D)="black"{}
+        [NoScaleOffset] _SprayMap("Entry impact / runoff / slopes",2D)="black"{}
         _Floor("Varnished floor",Float)=0
         _Wear("Wall weathering",Float)=0
         _Glass("Cold window",Float)=0
@@ -123,19 +124,31 @@ Shader "Some Signal/Relay Interior"
                     baseColor += film*half3(.006,.009,.012);
                 }
                 half entryWet=0;
-                float2 screenX=ddx(p.xz),screenY=ddy(p.xz);
-                UNITY_BRANCH if (_EntryFilm.x>0 && p.y<.016 && p.y>-.003 && p.z>=0 && geo.y>.55 &&
-                    (_Floor>.5 || (p.z<=.122 && abs(p.x)<.432)))
-                    entryWet=EntryWet(p,screenX,screenY,geo,saturate(1-surface.b+length(xy)*.4),stain,baseColor,rough,n);
+                half metal = _Metal;
+                // Take derivatives before any per-pixel projection decisions.
+                float3 screenX=ddx(p),screenY=ddy(p);
+                UNITY_BRANCH if (_EntryFilm.x>0 && p.z>=0 && p.y>-.003)
+                {
+                    bool boards = _Floor>.5 || (p.y<.016 && p.z<=.122 && abs(p.x)<.432 && geo.y>.55);
+                    // Restrict to the first span. Leave the sconce and loose props alone.
+                    UNITY_BRANCH if (p.z<3.52 && abs(p.x)<.965 && p.y<=2.584 && _Glow==0 &&
+                        (_Loose.w<.5 || abs(p.x)>.953) &&
+                        !(p.x<-.54 && abs(p.z-2.65)<.14 && abs(p.y-2.02)<.28 && p.x>-.949))
+                        entryWet=EntrySpray(p,screenX,screenY,geo,boards,stain,baseColor,rough,n,metal);
+                    // The advancing pool and the long trail sit above the older impact.
+                    UNITY_BRANCH if (boards)
+                        entryWet=max(entryWet,EntryWet(p,screenX.xz,screenY.xz,geo,
+                            saturate(1-surface.b+length(xy)*.4),stain,baseColor,rough,n));
+                }
                 float3 reflected = RelayIBL(p,reflect(-eye,n),rough);
                 // No UV2 is valid on a newly exposed or detached surface.
                 // Keep the corridor environment and roughness-dependent Fresnel.
                 UNITY_BRANCH if (_Loose.w > .5)
                 {
                     half2 split=SAMPLE_TEXTURE2D(_SplitSum,sampler_SplitSum,half2(saturate(dot(n,eye)),rough)).rg;
-                    half3 reflectance=lerp(half3(.04,.04,.04),baseColor,_Metal);
+                    half3 reflectance=lerp(half3(.04,.04,.04),baseColor,metal);
                     half3 spec=saturate(reflectance*split.x+split.y);
-                    half3 irradiance=_Loose.rgb*baseColor*(1-_Metal);
+                    half3 irradiance=_Loose.rgb*baseColor*(1-metal);
                     return half4(RelayCameraResponse(ao*(irradiance*(1-spec)+reflected*spec)),1);
                 }
                 float mirrorWeight = 0;
@@ -160,8 +173,8 @@ Shader "Some Signal/Relay Interior"
                         mirrorWeight = border;
                     }
                 }
-                float3 f0 = lerp(lerp(float3(.04,.04,.04),float3(.025,.025,.025),entryWet),baseColor,_Metal);
-                float3 albedo=baseColor*(1-_Metal);
+                float3 f0 = lerp(lerp(float3(.04,.04,.04),float3(.025,.025,.025),entryWet),baseColor,metal);
+                float3 albedo=baseColor*(1-metal);
                 float4 first = SAMPLE_TEXTURE2D(_Transport,sampler_Transport,i.uv.zw);
                 float2 last = SAMPLE_TEXTURE2D(_Secondary,sampler_Transport,i.uv.zw).rg;
                 first=(exp2(first*10)-1)/32;

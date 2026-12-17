@@ -53,7 +53,7 @@ sealed class RelayImport : AssetPostprocessor
         t.filterMode = FilterMode.Trilinear;
         t.anisoLevel = probe ? 1 : baked ? 4 : 8;
         t.maxTextureSize = baked || assetPath.EndsWith("Boards_Base.jpg") ? 4096 : 2048;
-        if (baked || assetPath.EndsWith("/Entry_Surface.png"))
+        if (baked || assetPath.EndsWith("/Entry_Surface.png") || assetPath.EndsWith("/Spray_Surface.png"))
         {
             // Preserve linear data and the independent fourth source on desktop.
             var pc = t.GetPlatformTextureSettings("Standalone");

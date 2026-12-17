@@ -37,6 +37,8 @@ Importe os arquivos, de preferência mono e com pouco silêncio nas extremidades
 - **Luz.** RelayCircuit modula os pesos originais de irradiância direta, indireta e reflexos pré-calculados. Os cinco circuitos elétricos do corredor variam com ruído de baixa frequência em fases distintas. O céu noturno é preservado. Escritório e banheiro compartilham a alimentação do bake secundário. A modulação tem limite de 24 atualizações por segundo e não cria luzes nem altera temperaturas de cor. Ganho médio padrão de 62,5%, limitado a 35–85% durante a fase de instabilidade plena.
 - **Entrada.** A porta original é Door_In, em z = 0, atrás do ponto de partida. O alvo invisível da maçaneta fica em (-0,389, 1,047, 0,108) m. O teste usa o raycast, alcance de 1,8 m e projeção de CorridorWalk. A barreira física e a malha originais permanecem intactas.
 - **Superfície.** Um atlas linear 1024 × 2048 reúne rastro, tempo de chegada e direção local. O gerador calcula caminhos conectados a partir da fresta em uma grade de resistência irregular. No shader, as variações da madeira e da oclusão das juntas modulam altura aparente, absorção, normal, brilho e espessura. O filme modifica o material opaco antes do GGX, Fresnel, sondas HDR e reflexo planar do piso. A soleira recebe a mesma frente de avanço. O escoamento é uma aproximação visual limitada à planta existente. Não há uma malha por gota, pass extra transparente, simulação de fluido na CPU ou material instanciado a cada frame. A textura usa mipmaps, ASTC 4×4 no Android e BC7 no PC. A expansão padrão leva 66 s.
+- **Respingos na entrada.** Quando a campanha entra em `Corridor`, o material opaco projeta cinco máscaras independentes sobre a porta e os batentes, as duas paredes com rodapés, o teto e o piso. Os respingos diminuem ao longo dos primeiros 3,52 m. A poça que sai da fresta avança sobre as manchas. A maçaneta mantém parte do brilho do latão.
+- **Textura e custo.** `python3 Tools/entry_spray.py` gera `Spray_Surface.png` fora do jogo. O atlas linear de 2048 × 2048 guarda a massa em R, o tempo de chegada multiplicado pela massa em G e as inclinações da normal em BA. As bordas de 16 pixels protegem as ilhas nos mipmaps. O shader varia cor, rugosidade e relevo conforme a superfície e a espessura. Os escorrimentos usam o mesmo progresso salvo da poça. O efeito acrescenta uma amostragem de textura na região atingida e cerca de 5,33 MiB com mipmaps em ASTC 4×4 ou BC7.
 
 ## Diagnóstico e evidências
 
@@ -46,7 +48,7 @@ Em Play Mode, selecione **The Cry Behind the Door** na hierarquia. Em Developmen
 |---|---|
 | `sh Tools/check_steam.sh` com Mono | 10.000 seeds e 24 sequências de azulejos. Verifica o número da bailarina, a migração do canal exclusivo, o reinício da contagem ao mudar de estação e a conclusão sem repetição. |
 | Transições da porta | Testes em 24, 30, 60, 90, 120 e 144 passos por segundo. Cobertura de tempo contínuo, cancelamento, interrupção a 9,9 s, ausência das falas, durações reais simuladas, novo vapor, recarga, corrupção de frequência, tentativa única, supressão das oito ações da IA e liberação do bloqueio. |
-| `python3 Tools/check_cry_assets.py` | GUIDs, decodificação dos quatro Ogg, dimensões do atlas, alcance geométrico no arquivo Interior.json e crescimento em cinco cortes da máscara. O rastro amostrado cobre de 0,16 a 14,82 m do percurso dobrado. Os 24 vínculos e transcrições anteriores também foram reconferidos. |
+| `python3 Tools/check_cry_assets.py` | Máscaras das cinco superfícies, bordas do atlas, avanço dos escorrimentos, GUIDs, decodificação dos quatro Ogg, alcance geométrico no arquivo Interior.json e crescimento em cinco cortes da máscara. O rastro amostrado cobre de 0,16 a 14,82 m do percurso dobrado. Os 24 vínculos e transcrições anteriores também foram reconferidos. |
 | C# externo | Roslyn compilou os scripts de execução com símbolos Android, Windows, Android de desenvolvimento e Editor, usando módulos UnityEngine e substitutos de URP. Compilação separada de SteamBuilder, WhisperInspector, CampaignReview, PuzzleReview, ListenerDebugWindow e BehindDoorInspector com substitutos de APIs do Editor. |
 | HLSL externo | glslang compilou vértice e fragmento de RelayInterior, BathroomMirrorCondensation, Study e Shower com auxiliares URP substituídos. |
 | Lógica isolada | 100.000 atualizações de corredor em 3,02 ms no Mono, 0 bytes alocados na thread no trecho cronometrado. Exclui renderização, áudio, Unity, física, UI e escrita de save. Não representa tempo de frame. |
@@ -58,10 +60,10 @@ Em Play Mode, selecione **The Cry Behind the Door** na hierarquia. Em Developmen
 | Pasta | Criados | Alterados |
 |---|---|---|
 | Assets | BehindDoor.asset e .meta | — |
-| Assets/Art/Steam | Entry_Surface.png | — |
+| Assets/Art/Steam | Entry_Surface.png, Spray_Surface.png | — |
 | Assets/Audio/BehindDoor | WallSob.ogg, Grout.ogg, Carrier.ogg, Infant.ogg e seus .meta | — |
 | Assets/Editor | BehindDoorInspector.cs | CorridorBuilder.cs, PuzzleReview.cs, RelayImport.cs, SteamBuilder.cs |
 | Assets/Scripts | BehindDoorDirector.cs, BehindDoorPreview.cs, BehindDoorSettings.cs e .meta, BehindDoorSound.cs, CryCampaign.cs | BathroomCampaign.cs, BathroomPuzzleController.cs, BathroomReflectionController.cs, CorridorWalk.cs, HousePuzzle.cs, ListenerDirector.cs, ListenerState.cs, RadioCampaign.cs, ReceiverSound.cs, RelayCircuit.cs |
 | Assets/Shaders | EntryFilm.hlsl | BathroomMirrorCondensation.shader, RelayInterior.shader |
-| Tools | CryChecks.cs, check_cry_assets.py, cry_audio.py, entry_film.py | check_steam.cs, check_steam.sh |
+| Tools | CryChecks.cs, check_cry_assets.py, cry_audio.py, entry_film.py, entry_spray.py | check_steam.cs, check_steam.sh |
 | Docs | Cry.md | — |

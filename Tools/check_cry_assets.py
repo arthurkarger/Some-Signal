@@ -6,6 +6,7 @@ import soundfile as sf
 import yaml
 from PIL import Image
 from scipy import ndimage
+from entry_spray import FACES
 
 root=Path(__file__).resolve().parents[1]/'Assets'
 def guid(path):
@@ -66,3 +67,34 @@ for i in range(4):
     points.extend(s[valid])
 print('Entry film: occupied texels',sizes,'trail span',round(min(points),2),round(max(points),2))
 assert min(points)<.6 and max(points)>14
+
+# Check the uploaded data itself, including Unity's bottom-left UV convention.
+spray=np.asarray(Image.open(root/'Art/Steam/Spray_Surface.png'))[::-1]
+assert spray.shape==(2048,2048,4)
+assert np.isclose(meshes['House_Span0_Stucco']['center'][1],FACES['door'][5])
+assert np.isclose(spans[0]['size'][0],FACES['door'][4])
+assert FACES['floor'][5]<spans[0]['size'][2]
+for name,(x,y,w,h,width,height) in FACES.items():
+    pixels=spray[y:y+h,x:x+w]
+    border=spray[y-16:y+h+16,x-16:x+w+16]
+    assert np.array_equal(border,np.pad(pixels,((16,16),(16,16),(0,0)),mode='edge')),name
+    r,g,u,v=pixels.transpose(2,0,1)/255.
+    assert np.all(g<=r) and np.std(u)>.025 and np.std(v)>.025,name
+    painted=r>.2
+    if name=='door':
+        # The leaf is 88 cm wide. Test both jambs independently.
+        assert painted[:,int(w*.28):int(w*.72)].mean()>.38
+        for edge in (.47,1.45):
+            assert painted[:,int(w*edge/width):int(w*(edge+.04)/width)].mean()>.24
+    else:
+        axis=1 if name in ('left','right') else 0
+        bands=[a.mean() for a in np.array_split(painted,4,axis=axis)]
+        assert bands[0]>.2 and bands[0]>bands[1]>bands[2]>bands[3] and bands[3]<.08,name
+    if name in ('door','left','right'):
+        assert painted[:int(h*.15/height)].mean()>.08,name
+        # Static impact is already present at t=0. Only vertical runs advance.
+        shown=[np.count_nonzero(painted & (g<=r*t)) for t in (0,.33,.66,1)]
+        assert 0<shown[0]<shown[1]<shown[2]<shown[3],name
+    else:
+        assert not g.any(),name
+    print('Entry spray',name,'coverage',round(100*painted.mean(),1),'%')
